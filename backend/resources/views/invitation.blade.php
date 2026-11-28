@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $event->title }} · Your invitation</title>
-    <link rel="icon" type="image/png" href="{{ asset('branding/favicon.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('branding/favicon.png') }}">
+    <link rel="icon" type="image/png" sizes="256x256" href="{{ asset('branding/favicon.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('branding/apple-touch-icon.png') }}">
     <meta name="theme-color" content="#FDFAF3">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
