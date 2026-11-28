@@ -169,18 +169,26 @@
             align-items: center;
             justify-content: center;
             gap: 9px;
+            width: 100%;
             margin-top: 22px;
             padding: 14px 20px;
             border-radius: 14px;
             background: var(--forest);
             color: var(--gold-light);
             border: 1px solid rgba(226, 201, 126, 0.25);
+            font-family: inherit;
             font-size: 13px;
             font-weight: 700;
             letter-spacing: 0.08em;
             text-transform: uppercase;
             text-decoration: none;
+            cursor: pointer;
             transition: filter 0.15s ease, transform 0.15s ease;
+        }
+
+        .download[aria-busy="true"] {
+            opacity: 0.75;
+            cursor: progress;
         }
 
         .download:hover {
@@ -265,15 +273,21 @@
                     {{ $guest->status === 'checked_in' ? 'Checked in' : 'Ready for entry' }}
                 </span>
 
-                <a class="download" href="{{ $guest->ecard_download_url }}">
+                <a
+                    class="download"
+                    id="ecard-download"
+                    href="{{ $guest->ecard_download_url }}"
+                    data-svg-url="{{ $guest->ecard_url }}"
+                    data-filename="{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::slug($event->title.' '.$guest->name), 80, '') ?: 'fahari-invitation' }}.png"
+                >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                         <polyline points="7 10 12 15 17 10" />
                         <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
-                    Download e-card
+                    <span class="download-label">Download e-card (PNG)</span>
                 </a>
-                <p class="hint">Save the image and show it at the gate — the QR at the bottom is your pass.</p>
+                <p class="hint">Saves a PNG image you can share — the QR at the bottom is your pass.</p>
             </div>
         </article>
 
@@ -282,5 +296,80 @@
             Crafted by Fahari Creative.
         </p>
     </div>
+
+    <script>
+        (function () {
+            var link = document.getElementById('ecard-download');
+            var label = link && link.querySelector('.download-label');
+            var original = label ? label.textContent : '';
+
+            if (!link || !label || !window.fetch || !window.Promise) {
+                return;
+            }
+
+            link.addEventListener('click', async function (event) {
+                if (link.getAttribute('aria-busy') === 'true') {
+                    event.preventDefault();
+                    return;
+                }
+
+                event.preventDefault();
+                link.setAttribute('aria-busy', 'true');
+                label.textContent = 'Preparing PNG…';
+                var pngUrl = null;
+
+                try {
+                    var response = await fetch(link.dataset.svgUrl, { headers: { Accept: 'image/svg+xml' } });
+                    if (!response.ok) {
+                        throw new Error('e-card unavailable');
+                    }
+
+                    var svgBlob = new Blob([await response.text()], { type: 'image/svg+xml;charset=utf-8' });
+                    var svgUrl = URL.createObjectURL(svgBlob);
+
+                    try {
+                        var image = new Image();
+                        await new Promise(function (resolve, reject) {
+                            image.onload = resolve;
+                            image.onerror = reject;
+                            image.src = svgUrl;
+                        });
+
+                        var scale = 2;
+                        var canvas = document.createElement('canvas');
+                        canvas.width = (image.naturalWidth || 480) * scale;
+                        canvas.height = (image.naturalHeight || 680) * scale;
+                        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                        var png = await new Promise(function (resolve) {
+                            canvas.toBlob(resolve, 'image/png');
+                        });
+                        if (!png) {
+                            throw new Error('PNG encoding failed');
+                        }
+
+                        pngUrl = URL.createObjectURL(png);
+                        var download = document.createElement('a');
+                        download.href = pngUrl;
+                        download.download = link.dataset.filename || 'fahari-invitation.png';
+                        document.body.appendChild(download);
+                        download.click();
+                        download.remove();
+                    } finally {
+                        URL.revokeObjectURL(svgUrl);
+                    }
+                } catch (error) {
+                    // Keep every guest covered: fall back to the SVG file if rasterising fails.
+                    window.location.href = link.dataset.svgUrl + '?download=1';
+                } finally {
+                    link.removeAttribute('aria-busy');
+                    label.textContent = original;
+                    if (pngUrl) {
+                        setTimeout(function () { URL.revokeObjectURL(pngUrl); }, 4000);
+                    }
+                }
+            });
+        })();
+    </script>
 </body>
 </html>

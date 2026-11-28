@@ -39,7 +39,7 @@
                 </p>
                 <img src="{{ $guest->qr_image_url }}" width="180" height="180" alt="QR code to download the e-card for {{ $guest->name }}" style="display:block;margin:0 auto;padding:8px;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;">
                 <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:#6B6358;">
-                    Or <a href="{{ $guest->ecard_download_url }}" style="color:#8A6A1A;font-weight:bold;">download the e-card</a> directly.
+                    Or <a href="{{ $guest->invitation_url }}" style="color:#8A6A1A;font-weight:bold;">open your invitation page</a> to download the e-card as a PNG.
                 </p>
             </td>
         </tr>
