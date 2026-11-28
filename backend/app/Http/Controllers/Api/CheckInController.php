@@ -280,7 +280,7 @@ class CheckInController extends Controller
             return rawurldecode($matches[1]);
         }
 
-        // Distribution QR codes point at /api/invitations/{token}/ecard.svg?download=1.
+        // Legacy distribution QRs pointed at /api/invitations/{token}/ecard.svg?download=1.
         if (preg_match('~/invitations/([^/?#\s]+)~i', $token, $matches) === 1) {
             return rawurldecode($matches[1]);
         }

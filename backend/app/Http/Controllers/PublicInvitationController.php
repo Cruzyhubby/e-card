@@ -4,11 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Guest;
 use App\Services\EcardRendererService;
-use Illuminate\Contracts\View\View;
+use Illuminate\Http\Response;
 
 class PublicInvitationController extends Controller
 {
-    public function show(string $token, EcardRendererService $renderer): View
+    public function show(string $token, EcardRendererService $renderer): Response
     {
         $guest = Guest::query()
             ->with('event')
@@ -17,10 +17,14 @@ class PublicInvitationController extends Controller
             ->firstOrFail();
         $event = $guest->event;
 
-        return view('invitation', [
-            'guest' => $guest,
-            'event' => $event,
-            'ecardSvg' => $renderer->render($guest, $event),
-        ]);
+        return response()
+            ->view('invitation', [
+                'guest' => $guest,
+                'event' => $event,
+                'ecardSvg' => $renderer->render($guest, $event),
+            ])
+            // Guests often reopen links from WhatsApp; never let an old page cache keep serving the SVG download.
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 }

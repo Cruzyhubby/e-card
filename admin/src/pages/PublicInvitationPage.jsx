@@ -47,7 +47,6 @@ export default function PublicInvitationPage() {
   }, [token]);
 
   const ecardUrl = `${apiOrigin}/api/invitations/${token}/ecard.svg`;
-  const ecardDownloadUrl = ecardUrl ? `${ecardUrl}?download=1` : null;
 
   const downloadEcardAsPng = async () => {
     if (!ecardUrl || downloading) return;
@@ -253,9 +252,9 @@ export default function PublicInvitationPage() {
             {downloadError ? (
               <p className="mt-3 text-[11px] leading-relaxed text-rose-300">
                 {downloadError}{' '}
-                {ecardDownloadUrl ? (
-                  <a href={ecardDownloadUrl} download className="font-semibold underline underline-offset-2">
-                    Download the SVG instead
+                {guest.invitation_url ? (
+                  <a href={guest.invitation_url} className="font-semibold underline underline-offset-2">
+                    Open your invitation page instead
                   </a>
                 ) : null}
               </p>

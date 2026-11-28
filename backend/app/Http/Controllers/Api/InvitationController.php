@@ -9,9 +9,9 @@ use App\Models\Guest;
 use App\Services\AuditLogger;
 use App\Services\EcardRendererService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -79,9 +79,16 @@ class InvitationController extends Controller
         ]);
     }
 
-    public function ecardSvg(Request $request, string $token, EcardRendererService $renderer): Response
+    public function ecardSvg(Request $request, string $token, EcardRendererService $renderer): Response|RedirectResponse
     {
         $guest = $this->findActiveGuest($token, withEvent: true);
+
+        // PNG is the only download format guests are offered; old links that
+        // still ask for the SVG file land on the page that rasterises it.
+        if ($request->boolean('download')) {
+            return redirect()->route('invitation.show', ['token' => $guest->qr_token]);
+        }
+
         $event = $guest->event->loadGuestStats();
         $svg = $renderer->render($guest, $event);
 
@@ -93,11 +100,6 @@ class InvitationController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         ];
-
-        if ($request->boolean('download')) {
-            $filename = Str::limit(Str::slug($event->title.' '.$guest->name), 80, '').'.svg';
-            $headers['Content-Disposition'] = 'attachment; filename="'.$filename.'"';
-        }
 
         return response($svg, 200, $headers);
     }
