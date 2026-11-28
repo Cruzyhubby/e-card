@@ -53,6 +53,7 @@ class OrganizerUsherController extends Controller
                 'title' => $event->title,
                 'event_date' => $event->event_date?->toDateString(),
                 'invitation_status' => $event->invitation_status,
+                'phase' => $event->phase,
             ])->values(),
             'stats' => [
                 'total' => $data->count(),
@@ -88,6 +89,12 @@ class OrganizerUsherController extends Controller
         if ($event === null) {
             throw ValidationException::withMessages([
                 'event_id' => ['Choose one of your own events for this gate account.'],
+            ]);
+        }
+
+        if ($event->isEnded()) {
+            throw ValidationException::withMessages([
+                'event_id' => ['This event has ended. Choose an upcoming or live event.'],
             ]);
         }
 
@@ -266,7 +273,7 @@ class OrganizerUsherController extends Controller
         return Event::query()
             ->where('user_id', $organizer->id)
             ->orderByDesc('event_date')
-            ->get(['id', 'title', 'event_date', 'invitation_status']);
+            ->get(['id', 'title', 'event_date', 'invitation_status', 'ended_at']);
     }
 
     private function query(Collection $eventIds)
@@ -276,8 +283,7 @@ class OrganizerUsherController extends Controller
             ->where(function ($query) use ($eventIds): void {
                 $query->whereIn('event_id', $eventIds)
                     ->orWhereHas('usherAssignments', fn ($assignment) => $assignment
-                        ->whereIn('event_id', $eventIds)
-                        ->where('status', 'active'));
+                        ->whereIn('event_id', $eventIds));
             })
             ->withCount(['checkInLogs as scan_count' => fn ($query) => $query->whereIn('event_id', $eventIds)]);
     }
@@ -293,7 +299,6 @@ class OrganizerUsherController extends Controller
         $managed = $eventIds->contains((int) $usher->event_id)
             || $usher->usherAssignments()
                 ->whereIn('event_id', $eventIds)
-                ->where('status', 'active')
                 ->exists();
 
         abort_unless($managed, 404, 'Usher account not found.');

@@ -84,6 +84,21 @@ class CheckInController extends Controller
                 ];
             }
 
+            if ($event->phase !== 'live') {
+                $this->writeLog($guest, $event, $user?->id, $deviceId, $token, 'denied', $ipAddress, $scopedEventId, $operator);
+
+                return [
+                    'status' => 'DENIED',
+                    'message' => $event->phase === 'draft'
+                        ? 'This event has not started yet.'
+                        : 'This event has ended.',
+                    'guest' => new GuestResource($guest),
+                    'event' => new EventResource($event->loadGuestStats()),
+                    'table_number' => $guest->table_number,
+                    'checked_in_at' => null,
+                ];
+            }
+
             if ($guest->status === 'cancelled') {
                 $this->writeLog($guest, $event, $user?->id, $deviceId, $token, 'denied', $ipAddress, null, $operator);
 

@@ -76,6 +76,8 @@ class EventReportService
             'start_time_label' => $event->start_time_label,
             'venue' => $event->venue,
             'invitation_status' => $event->invitation_status,
+            'phase' => $event->phase,
+            'ended_at' => $event->ended_at?->toIso8601String(),
             'accent_color' => $event->accent_color,
         ];
     }

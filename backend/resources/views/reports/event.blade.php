@@ -66,7 +66,7 @@
             <td class="k">Venue</td><td>{{ $event['venue'] ?: '—' }}</td>
         </tr>
         <tr>
-            <td class="k">Invitation</td><td><span class="pill">{{ ucfirst($event['invitation_status'] ?? 'draft') }}</span></td>
+            <td class="k">Status</td><td><span class="pill">{{ ucfirst($event['phase'] ?? 'draft') }}</span></td>
             <td class="k">Report</td><td>Event #{{ $event['id'] }}</td>
         </tr>
     </table>

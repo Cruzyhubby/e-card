@@ -64,14 +64,12 @@ class PlatformReportService
      */
     public function usage(): array
     {
-        $today = now()->toDateString();
-
         return [
             'events' => Event::query()->count(),
-            'events_live' => Event::query()->where('invitation_status', 'live')->count(),
-            'events_draft' => Event::query()->where('invitation_status', 'draft')->count(),
-            'events_upcoming' => Event::query()->where('event_date', '>=', $today)->count(),
-            'events_completed' => Event::query()->where('event_date', '<', $today)->count(),
+            'events_live' => Event::query()->live()->count(),
+            'events_draft' => Event::query()->draft()->count(),
+            'events_upcoming' => Event::query()->draft()->count(),
+            'events_completed' => Event::query()->ended()->count(),
             'guests' => Guest::query()->count(),
             'guests_confirmed' => Guest::query()->where('confirmation_status', 'confirmed')->count(),
             'guests_declined' => Guest::query()->where('confirmation_status', 'declined')->count(),
@@ -239,12 +237,13 @@ class PlatformReportService
             ])
             ->orderByDesc('guests_count')
             ->limit(12)
-            ->get(['id', 'user_id', 'title', 'event_date', 'invitation_status'])
+            ->get(['id', 'user_id', 'title', 'event_date', 'invitation_status', 'ended_at'])
             ->map(fn (Event $event): array => [
                 'id' => (int) $event->id,
                 'title' => $event->title,
                 'event_date' => $event->event_date?->format('Y-m-d'),
                 'invitation_status' => $event->invitation_status,
+                'phase' => $event->phase,
                 'organizer' => $event->owner?->name,
                 'guests' => (int) $event->guests_count,
                 'confirmed' => (int) $event->confirmed_count,

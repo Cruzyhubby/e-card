@@ -59,6 +59,12 @@ class EventUsherController extends Controller
     {
         $this->authorize('manageTeam', $event);
 
+        if ($event->isEnded()) {
+            throw ValidationException::withMessages([
+                'event' => ['This event has ended. Gate accounts can no longer be added to it.'],
+            ]);
+        }
+
         $data = $request->validate([
             'device_label' => [
                 'required',
@@ -117,48 +123,133 @@ class EventUsherController extends Controller
     }
 
     /**
-     * Reuse an existing gate account on another event. The account keeps its
-     * label, password and history; access to the previous event is ended.
+     * Accounts the organizer can hand this event: active ushers with no live
+     * assignment, including accounts released when another event ended.
+     */
+    public function available(Request $request, Event $event): JsonResponse
+    {
+        $this->authorize('manageTeam', $event);
+
+        $eventIds = Event::query()
+            ->where('user_id', $request->user()->id)
+            ->pluck('id');
+
+        $ushers = User::query()
+            ->where('role', 'usher')
+            ->where('status', 'active')
+            ->where(function ($query) use ($eventIds): void {
+                $query->whereIn('event_id', $eventIds)
+                    ->orWhereHas('usherAssignments', fn ($assignment) => $assignment
+                        ->whereIn('event_id', $eventIds));
+            })
+            ->whereDoesntHave('usherAssignments', fn ($assignment) => $assignment
+                ->where('status', 'active'))
+            // Legacy bindings (user.event_id without assignment rows) also
+            // count as busy until that event is ended.
+            ->where(function ($query): void {
+                $query->whereNull('event_id')
+                    ->orWhereHas('event', fn ($bound) => $bound->whereNotNull('ended_at'));
+            })
+            ->orderBy('device_label')
+            ->orderBy('name')
+            ->get();
+
+        $lastAssignments = EventUsherAssignment::query()
+            ->whereIn('user_id', $ushers->pluck('id'))
+            ->with('event:id,title')
+            ->orderByDesc('assigned_at')
+            ->get()
+            ->unique('user_id')
+            ->keyBy('user_id');
+
+        return response()->json([
+            'data' => $ushers->map(function (User $usher) use ($lastAssignments): array {
+                $last = $lastAssignments->get($usher->id);
+
+                return [
+                    'id' => (int) $usher->id,
+                    'device_label' => $usher->device_label,
+                    'name' => $usher->name,
+                    'email' => $usher->email,
+                    'phone' => $usher->phone,
+                    'details_ready' => $usher->email !== null,
+                    'last_event_title' => $last?->event?->title,
+                    'last_assigned_at' => $last?->assigned_at?->toIso8601String(),
+                ];
+            })->values(),
+        ]);
+    }
+
+    /**
+     * Assign an available account to this event. A released account (its
+     * previous event ended) keeps its password so the usher can sign in again.
      */
     public function assign(Request $request, Event $event, CallingService $calling): JsonResponse
     {
         $this->authorize('manageTeam', $event);
 
+        if ($event->isEnded()) {
+            throw ValidationException::withMessages([
+                'event' => ['This event has ended. Gate accounts can no longer be assigned to it.'],
+            ]);
+        }
+
         $data = $request->validate([
-            'device_label' => ['required', 'string', 'max:40'],
+            'usher_id' => ['nullable', 'integer', 'exists:users,id', 'required_without:device_label'],
+            'device_label' => ['nullable', 'string', 'max:40', 'required_without:usher_id'],
             'calling_enabled' => ['sometimes', 'boolean'],
         ]);
 
-        $label = Str::lower(trim($data['device_label']));
-        $usher = User::query()
-            ->where('role', 'usher')
-            ->whereRaw('lower(device_label) = ?', [$label])
-            ->first();
+        $usher = isset($data['usher_id'])
+            ? User::query()->find((int) $data['usher_id'])
+            : $this->findOwnedUsherByLabel((string) $data['device_label'], $request->user());
 
-        if ($usher === null) {
+        if ($usher === null || ! $usher->isUsher() || ! $this->ownsUsher($usher, $request->user())) {
             throw ValidationException::withMessages([
-                'device_label' => ['No gate account uses this label. Create it first, then reuse it across events.'],
+                'usher_id' => ['Choose one of your available gate accounts.'],
             ]);
         }
 
         if (! $usher->isActive()) {
             throw ValidationException::withMessages([
-                'device_label' => ['This gate account is suspended. Reactivate it before assigning an event.'],
+                'usher_id' => ['This gate account is suspended. Reactivate it before assigning an event.'],
             ]);
         }
 
-        $movedFrom = $usher->event_id !== null && (int) $usher->event_id !== (int) $event->id
-            ? Event::query()->find($usher->event_id)?->title
+        $activeElsewhere = EventUsherAssignment::query()
+            ->where('user_id', $usher->id)
+            ->where('status', 'active')
+            ->where('event_id', '!=', $event->id)
+            ->with('event:id,title')
+            ->first();
+
+        if ($activeElsewhere !== null) {
+            throw ValidationException::withMessages([
+                'usher_id' => [
+                    'This account is still active on "'.($activeElsewhere->event?->title ?? 'another event').'". End that event first.',
+                ],
+            ]);
+        }
+
+        $legacyBinding = $usher->event_id !== null && (int) $usher->event_id !== (int) $event->id
+            ? Event::query()->find($usher->event_id)
             : null;
+
+        if ($legacyBinding !== null && ! $legacyBinding->isEnded()) {
+            throw ValidationException::withMessages([
+                'usher_id' => [
+                    'This account is still linked to "'.$legacyBinding->title.'". End that event first.',
+                ],
+            ]);
+        }
+
+        $previousEvent = $usher->event_id !== null && (int) $usher->event_id !== (int) $event->id
+            ? Event::query()->find($usher->event_id)
+            : null;
+        $movedFrom = $previousEvent?->title;
         $regeneratedPassword = null;
 
-        DB::transaction(function () use ($event, $usher, $data, $request, &$movedFrom, &$regeneratedPassword): void {
-            EventUsherAssignment::query()
-                ->where('user_id', $usher->id)
-                ->where('status', 'active')
-                ->where('event_id', '!=', $event->id)
-                ->update(['status' => 'ended', 'ended_at' => now()]);
-
+        DB::transaction(function () use ($event, $usher, $data, $request, $previousEvent, &$regeneratedPassword): void {
             EventUsherAssignment::query()->updateOrCreate(
                 ['event_id' => $event->id, 'user_id' => $usher->id],
                 [
@@ -171,10 +262,10 @@ class EventUsherController extends Controller
             );
 
             if ((int) $usher->event_id !== (int) $event->id) {
-                $usher->tokens()->delete();
-
-                if ($usher->event_id !== null) {
-                    // Reassignment regenerates the credentials the new operator receives.
+                // A released account keeps its password; only an account taken
+                // away from a running event gets fresh credentials.
+                if ($previousEvent !== null && ! $previousEvent->isEnded()) {
+                    $usher->tokens()->delete();
                     $regeneratedPassword = Str::lower(Str::random(8)).random_int(10, 99);
                     $usher->forceFill(['password' => $regeneratedPassword])->save();
                 }
@@ -187,7 +278,7 @@ class EventUsherController extends Controller
 
         AuditLogger::record(
             'usher.assigned',
-            'Usher "'.$usher->name.'" was assigned to event "'.$event->title.'"'.($movedFrom ? ' (moved from "'.$movedFrom.'")' : '').'.',
+            'Usher "'.$usher->name.'" was assigned to event "'.$event->title.'"'.($movedFrom ? ' (released from "'.$movedFrom.'")' : '').'.',
             'Event',
             $event->id,
             ['usher_id' => $usher->id, 'previous_event' => $movedFrom]
@@ -384,6 +475,35 @@ class EventUsherController extends Controller
         );
 
         return response()->noContent();
+    }
+
+    private function findOwnedUsherByLabel(string $label, User $organizer): ?User
+{
+        $usher = User::query()
+            ->where('role', 'usher')
+            ->whereRaw('lower(device_label) = ?', [Str::lower(trim($label))])
+            ->first();
+
+        return $usher !== null && $this->ownsUsher($usher, $organizer) ? $usher : null;
+    }
+
+    /**
+     * Gate accounts belong to the organizer whose events they ever served;
+     * assignment history keeps a released account reachable after an event ends.
+     */
+    private function ownsUsher(User $usher, User $organizer): bool
+    {
+        $eventIds = Event::query()
+            ->where('user_id', $organizer->id)
+            ->pluck('id');
+
+        if ($usher->event_id !== null && $eventIds->contains((int) $usher->event_id)) {
+            return true;
+        }
+
+        return $usher->usherAssignments()
+            ->whereIn('event_id', $eventIds)
+            ->exists();
     }
 
     private function ensureLabelAvailable(string $label, ?User $ignore, \Closure $fail): void

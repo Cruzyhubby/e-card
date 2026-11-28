@@ -156,7 +156,7 @@
                     <td>{{ $event['title'] }}</td>
                     <td>{{ $event['organizer'] ?: '—' }}</td>
                     <td>{{ $event['event_date'] ? \Illuminate\Support\Carbon::parse($event['event_date'])->format('d M Y') : '—' }}</td>
-                    <td>{{ ucfirst($event['invitation_status']) }}</td>
+                    <td>{{ ucfirst($event['phase'] ?? $event['invitation_status']) }}</td>
                     <td class="right">{{ number_format($event['guests']) }}</td>
                     <td class="right">{{ number_format($event['confirmed']) }}</td>
                     <td class="right">{{ number_format($event['checked_in']) }}</td>

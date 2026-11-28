@@ -33,6 +33,8 @@ class EventResource extends JsonResource
             'description' => $this->description ?? '',
             'accent_color' => $this->accent_color,
             'invitation_status' => $this->invitation_status,
+            'phase' => $this->phase,
+            'ended_at' => $this->ended_at?->toIso8601String(),
             'ecard_config' => $this->ecard_config ?? EcardRendererService::defaultConfig($this->accent_color),
             'guest_count' => (int) $this->guest_count,
             'vip_count' => (int) $this->vip_count,

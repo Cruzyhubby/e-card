@@ -20,7 +20,7 @@ import { SkeletonCard } from '../components/ui/Skeleton';
 import StatCard from '../components/ui/StatCard';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
-import { auditTone, cn, formatDate, formatNumber, timeAgo } from '../lib/utils';
+import { auditTone, cn, formatDate, formatNumber, phaseMeta, timeAgo } from '../lib/utils';
 
 const SPARKS = {
   organizers: [1, 1, 1, 2, 2, 2, 3],
@@ -330,8 +330,8 @@ export default function PlatformOverviewPage() {
                         </td>
                         <td className="px-4 py-3 text-[11px] text-slate-400">{formatDate(event.event_date)}</td>
                         <td className="px-4 py-3">
-                          <Badge tone={event.invitation_status === 'live' ? 'emerald' : 'slate'} dot>
-                            {event.invitation_status}
+                          <Badge tone={phaseMeta(event.phase).tone} dot>
+                            {phaseMeta(event.phase).label}
                           </Badge>
                         </td>
                       </tr>

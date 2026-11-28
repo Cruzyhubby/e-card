@@ -146,6 +146,7 @@ export const api = {
     create: (payload) => request('/events', { method: 'POST', body: payload }),
     update: (eventId, payload) => request(`/events/${eventId}`, { method: 'PUT', body: payload }),
     remove: (eventId) => request(`/events/${eventId}`, { method: 'DELETE' }),
+    end: (eventId) => request(`/events/${eventId}/end`, { method: 'POST', body: {} }),
     stats: (eventId) => request(`/events/${eventId}/stats`),
     sendAll: (eventId, channel, guestIds = null, messageTemplate = null) => {
       const body = { channel };
@@ -242,6 +243,7 @@ export const api = {
 
   eventUshers: {
     list: (eventId) => request(`/events/${eventId}/ushers`),
+    available: (eventId) => unwrap(request(`/events/${eventId}/ushers/available`)),
     create: (eventId, payload) => request(`/events/${eventId}/ushers`, { method: 'POST', body: payload }),
     assign: (eventId, payload) => request(`/events/${eventId}/ushers/assign`, { method: 'POST', body: payload }),
     update: (eventId, usherId, payload) =>

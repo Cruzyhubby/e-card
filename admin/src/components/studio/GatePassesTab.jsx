@@ -16,7 +16,7 @@ import {
 import Badge from '../ui/Badge';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import EmptyState from '../ui/EmptyState';
-import { Field, Input, Toggle } from '../ui/Field';
+import { Field, Input, Select, Toggle } from '../ui/Field';
 import Modal from '../ui/Modal';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../lib/api';
@@ -24,7 +24,7 @@ import { cn, formatDateTime, timeAgo } from '../../lib/utils';
 
 const EMPTY_FORM = { device_label: '', password: '', calling_enabled: false };
 const EMPTY_EDIT = { device_label: '', password: '' };
-const EMPTY_ASSIGN = { device_label: '', calling_enabled: false };
+const EMPTY_ASSIGN = { usher_id: '', calling_enabled: false };
 
 export default function GatePassesTab({ event }) {
   const toast = useToast();
@@ -38,6 +38,8 @@ export default function GatePassesTab({ event }) {
   const [busy, setBusy] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignForm, setAssignForm] = useState(EMPTY_ASSIGN);
+  const [assignOptions, setAssignOptions] = useState([]);
+  const [assignLoading, setAssignLoading] = useState(false);
   const [assignError, setAssignError] = useState('');
   const [assignBusy, setAssignBusy] = useState(false);
   const [credentialNotice, setCredentialNotice] = useState(null);
@@ -96,19 +98,33 @@ export default function GatePassesTab({ event }) {
     }
   };
 
-  const openAssign = () => {
+  const openAssign = async () => {
     setAssignForm(EMPTY_ASSIGN);
+    setAssignOptions([]);
     setAssignError('');
     setAssignOpen(true);
+    setAssignLoading(true);
+    try {
+      const options = await api.eventUshers.available(event.id);
+      setAssignOptions(options);
+    } catch (apiError) {
+      setAssignError(apiError.message || 'Could not load available gate accounts.');
+    } finally {
+      setAssignLoading(false);
+    }
   };
 
   const submitAssign = async (submitEvent) => {
     submitEvent.preventDefault();
+    if (!assignForm.usher_id) {
+      setAssignError('Choose an available gate account to assign.');
+      return;
+    }
     setAssignBusy(true);
     setAssignError('');
     try {
       const payload = await api.eventUshers.assign(event.id, {
-        device_label: assignForm.device_label.trim(),
+        usher_id: Number(assignForm.usher_id),
         calling_enabled: assignForm.calling_enabled,
       });
       const label = payload.usher?.device_label || payload.usher?.name || 'The gate account';
@@ -230,14 +246,22 @@ export default function GatePassesTab({ event }) {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 self-start">
-          <button type="button" onClick={openAssign} className="btn-secondary">
-            <UserCheck className="h-4 w-4" />
-            Assign existing
-          </button>
-          <button type="button" onClick={openCreate} className="btn-primary">
-            <UserPlus className="h-4 w-4" />
-            New gate account
-          </button>
+          {event.phase === 'ended' ? (
+            <span className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-[11px] font-medium text-amber-200">
+              Event ended — accounts are released
+            </span>
+          ) : (
+            <>
+              <button type="button" onClick={openAssign} className="btn-secondary">
+                <UserCheck className="h-4 w-4" />
+                Assign existing
+              </button>
+              <button type="button" onClick={openCreate} className="btn-primary">
+                <UserPlus className="h-4 w-4" />
+                New gate account
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -370,7 +394,7 @@ export default function GatePassesTab({ event }) {
           <EmptyState
             icon={Users}
             title="No gate accounts yet"
-            description="Create a gate label and password for each entrance, or reuse an existing gate account across events."
+            description="Create a gate label and password for each entrance, or assign an account that is free."
             action={
               <button type="button" onClick={openCreate} className="btn-primary">
                 <UserPlus className="h-4 w-4" />
@@ -385,8 +409,8 @@ export default function GatePassesTab({ event }) {
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-300" />
         Gate accounts are just a label and a password — no e-mails or temporary passwords to manage. The person who
         signs in adds their full name, phone number and e-mail before scanning, so every scan is traceable. Accounts
-        can be reused across events; assigning one here ends its previous active event. Suspending an account ends its
-        active sessions immediately.
+        can be reused once their event ends; only accounts with no active event appear in the assign list. Suspending
+        an account ends its active sessions immediately.
       </p>
 
       <Modal
@@ -459,15 +483,20 @@ export default function GatePassesTab({ event }) {
       <Modal
         open={assignOpen}
         onClose={() => setAssignOpen(false)}
-        title="Assign an existing gate account"
-        description={`Reuse a gate account on "${event.title}". Moving an account from another event signs it out and generates a new password to share with the new operator.`}
+        title="Assign an available gate account"
+        description={`Pick a gate account that is not active on another event and give it "${event.title}". Accounts released by an ended event keep their existing password.`}
         size="sm"
         footer={
           <>
             <button type="button" onClick={() => setAssignOpen(false)} className="btn-secondary">
               Cancel
             </button>
-            <button type="submit" form="usher-assign-form" className="btn-primary" disabled={assignBusy}>
+            <button
+              type="submit"
+              form="usher-assign-form"
+              className="btn-primary"
+              disabled={assignBusy || assignLoading || !assignForm.usher_id}
+            >
               {assignBusy ? 'Assigning…' : 'Assign to event'}
             </button>
           </>
@@ -475,21 +504,36 @@ export default function GatePassesTab({ event }) {
       >
         <form id="usher-assign-form" onSubmit={submitAssign} className="space-y-4">
           <Field
-            label="Gate label"
-            htmlFor="assign-label"
-            hint="Enter the label of a gate account you already created. If it works another event, it moves here."
+            label="Available accounts"
+            htmlFor="assign-account"
+            hint={
+              assignOptions.length === 0 && !assignLoading
+                ? 'No accounts are available. Create a new gate account or end the event currently using one.'
+                : 'Only accounts with no active event are listed.'
+            }
             required
           >
-            <Input
-              id="assign-label"
-              value={assignForm.device_label}
-              onChange={(changeEvent) => setAssignForm((current) => ({ ...current, device_label: changeEvent.target.value }))}
-              placeholder="GATE-01"
-              autoComplete="off"
-              required
+            <Select
+              id="assign-account"
+              value={assignForm.usher_id}
+              onChange={(changeEvent) => setAssignForm((current) => ({ ...current, usher_id: changeEvent.target.value }))}
+              disabled={assignLoading || assignOptions.length === 0}
               autoFocus
-              maxLength={40}
-            />
+            >
+              <option value="">{assignLoading ? 'Loading accounts…' : 'Select an account'}</option>
+              {assignOptions.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {[
+                    account.device_label || account.name,
+                    account.email || account.phone,
+                    account.last_event_title ? `last: ${account.last_event_title}` : null,
+                    account.details_ready ? null : 'profile pending',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Toggle
             checked={assignForm.calling_enabled}

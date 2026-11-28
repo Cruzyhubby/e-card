@@ -22,7 +22,9 @@ class OrganizerController extends Controller
             ->where('role', 'organizer')
             ->withCount('events')
             ->withCount([
-                'events as live_events_count' => fn ($query) => $query->where('invitation_status', 'live'),
+                'events as live_events_count' => fn ($query) => $query
+                    ->whereNull('ended_at')
+                    ->whereDate('event_date', '<=', now()->toDateString()),
             ])
             ->orderBy('name')
             ->get();

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import { categoryByValue } from '../../lib/constants';
-import { cn, formatDate, percent, todayISO } from '../../lib/utils';
+import { cn, formatDate, percent, phaseMeta, todayISO } from '../../lib/utils';
 
 export default function EventCard({ event, index = 0, onOpen, onEdit, onRequestDelete }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -23,6 +23,7 @@ export default function EventCard({ event, index = 0, onOpen, onEdit, onRequestD
   const today = todayISO();
   const isToday = event.event_date === today;
   const isPast = event.event_date < today;
+  const phase = phaseMeta(event.phase);
   const dateLabel = formatDate(event.event_date, { year: undefined });
 
   useEffect(() => {
@@ -63,8 +64,8 @@ export default function EventCard({ event, index = 0, onOpen, onEdit, onRequestD
               {category.label}
             </span>
             <div className="flex items-center gap-1.5">
-              <Badge tone={event.invitation_status === 'live' ? 'emerald' : 'slate'} dot pulse={event.invitation_status === 'live'}>
-                {event.invitation_status === 'live' ? 'Live' : 'Draft'}
+              <Badge tone={phase.tone} dot pulse={phase.pulse}>
+                {phase.label}
               </Badge>
               <div className="relative" ref={menuRef}>
                 <button
@@ -123,7 +124,7 @@ export default function EventCard({ event, index = 0, onOpen, onEdit, onRequestD
             </div>
             <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-ink-950/35 px-2.5 py-1 text-[10px] font-medium text-white/80 backdrop-blur">
               <CalendarClock className="h-3 w-3" />
-              {isToday ? 'Happening now' : isPast ? 'Completed' : 'Upcoming'}
+              {event.phase === 'ended' ? 'Ended' : isToday ? 'Happening now' : isPast ? 'Past date' : 'Upcoming'}
             </div>
           </div>
         </div>

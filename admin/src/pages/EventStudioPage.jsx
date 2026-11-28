@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarDays,
   CheckCircle2,
+  CircleStop,
   KeyRound,
   LayoutDashboard,
   LayoutGrid,
@@ -27,12 +28,13 @@ import OverviewTab from '../components/studio/OverviewTab';
 import ReportsTab from '../components/studio/ReportsTab';
 import SeatingTab from '../components/studio/SeatingTab';
 import Badge from '../components/ui/Badge';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
 import { PageLoader } from '../components/ui/Skeleton';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { categoryByValue } from '../lib/constants';
-import { cn, formatDate, formatNumber, formatTime } from '../lib/utils';
+import { cn, formatDate, formatNumber, formatTime, phaseMeta } from '../lib/utils';
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -58,6 +60,8 @@ export default function EventStudioPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editOpen, setEditOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
+  const [endBusy, setEndBusy] = useState(false);
 
   const loadAll = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -132,6 +136,24 @@ export default function EventStudioPage() {
     if (saved?.id) loadAll({ silent: true });
   };
 
+  const endEvent = async () => {
+    setEndBusy(true);
+    try {
+      const payload = await api.events.end(event.id);
+      if (payload?.event) setEvent(payload.event);
+      setEndOpen(false);
+      toast.success(
+        'Event ended',
+        'Gate scanning is now blocked for this event and its usher accounts were released for reuse.',
+      );
+      refreshGuestData();
+    } catch (apiError) {
+      toast.error('Could not end this event', apiError.message);
+    } finally {
+      setEndBusy(false);
+    }
+  };
+
   const switchTab = (nextTab) => {
     setTab(nextTab);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -173,10 +195,18 @@ export default function EventStudioPage() {
             <Pencil className="h-4 w-4" />
             Edit details
           </button>
-          <button type="button" onClick={() => switchTab('distribution')} className="btn-primary">
-            <Send className="h-4 w-4" />
-            Send invitations
-          </button>
+          {event.phase === 'live' ? (
+            <button type="button" onClick={() => setEndOpen(true)} className="btn-danger">
+              <CircleStop className="h-4 w-4" />
+              End event
+            </button>
+          ) : null}
+          {event.phase !== 'ended' ? (
+            <button type="button" onClick={() => switchTab('distribution')} className="btn-primary">
+              <Send className="h-4 w-4" />
+              Send invitations
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -197,8 +227,8 @@ export default function EventStudioPage() {
               <CategoryIcon className="h-3 w-3" />
               {category.label}
             </span>
-            <Badge tone={event.invitation_status === 'live' ? 'emerald' : 'slate'} dot pulse={event.invitation_status === 'live'}>
-              {event.invitation_status === 'live' ? 'Live campaign' : 'Draft campaign'}
+            <Badge tone={phaseMeta(event.phase).tone} dot pulse={phaseMeta(event.phase).pulse}>
+              {event.phase === 'live' ? 'Live event' : event.phase === 'ended' ? 'Event ended' : 'Draft event'}
             </Badge>
             <span className="text-[10px] text-slate-400">Hosted by {event.host_name}</span>
           </div>
@@ -300,6 +330,16 @@ export default function EventStudioPage() {
         {tab === 'checkins' ? <CheckInLogsTab event={event} logs={logs} onRefresh={refreshLogs} /> : null}
         {tab === 'reports' ? <ReportsTab event={event} /> : null}
       </div>
+
+      <ConfirmDialog
+        open={endOpen}
+        onClose={() => setEndOpen(false)}
+        onConfirm={endEvent}
+        title="End this event?"
+        description={`Ending "${event.title}" blocks gate scanning immediately and releases its usher accounts so they can be assigned to another event. Guest records, passes and reports stay available.`}
+        confirmLabel="End event"
+        busy={endBusy}
+      />
 
       <EventFormModal open={editOpen} onClose={closeEdit} onSubmit={saveEventDetails} event={event} />
     </div>

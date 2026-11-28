@@ -73,8 +73,10 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
         Route::delete('/events/{event}', [EventController::class, 'destroy']);
         Route::get('/events/{event}/stats', [EventController::class, 'stats']);
         Route::post('/events/{event}/send', [EventController::class, 'send']);
+        Route::post('/events/{event}/end', [EventController::class, 'end']);
 
         Route::get('/events/{event}/ushers', [EventUsherController::class, 'index']);
+        Route::get('/events/{event}/ushers/available', [EventUsherController::class, 'available']);
         Route::post('/events/{event}/ushers', [EventUsherController::class, 'store']);
         Route::patch('/events/{event}/ushers/{usher}', [EventUsherController::class, 'update']);
         Route::post('/events/{event}/ushers/assign', [EventUsherController::class, 'assign']);

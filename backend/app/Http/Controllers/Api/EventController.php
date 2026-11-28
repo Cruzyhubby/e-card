@@ -8,7 +8,10 @@ use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\UpdateEventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
+use App\Models\EventUsherAssignment;
+use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\CallingService;
 use App\Services\DesignService;
 use App\Services\EcardRendererService;
 use App\Services\MessagingService;
@@ -18,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class EventController extends Controller
 {
@@ -129,6 +133,87 @@ class EventController extends Controller
         }
 
         return new EventResource($event->refresh()->loadGuestStats());
+    }
+
+    public function end(Event $event, CallingService $calling): JsonResponse
+    {
+        $this->authorize('update', $event);
+
+        if ($event->isEnded()) {
+            throw ValidationException::withMessages([
+                'event' => ['This event has already ended.'],
+            ]);
+        }
+
+        if (! $event->isLive()) {
+            throw ValidationException::withMessages([
+                'event' => ['This event can only be ended on or after its date.'],
+            ]);
+        }
+
+        $usherIds = collect($event->ushers()->pluck('id'))
+            ->merge(
+                EventUsherAssignment::query()
+                    ->where('event_id', $event->id)
+                    ->where('status', 'active')
+                    ->pluck('user_id')
+            )
+            ->unique()
+            ->values();
+
+        DB::transaction(function () use ($event, $usherIds, $calling): void {
+            $event->update(['ended_at' => now()]);
+
+            EventUsherAssignment::query()
+                ->where('event_id', $event->id)
+                ->where('status', 'active')
+                ->update(['status' => 'ended', 'ended_at' => now()]);
+
+            foreach ($usherIds as $usherId) {
+                $user = User::query()->find($usherId);
+
+                if ($user === null) {
+                    continue;
+                }
+
+                // Legacy accounts may only carry user.event_id; record the
+                // ended assignment so ownership and availability survive.
+                EventUsherAssignment::query()->firstOrCreate(
+                    ['event_id' => $event->id, 'user_id' => $user->id],
+                    [
+                        'status' => 'ended',
+                        'assigned_at' => now(),
+                        'ended_at' => now(),
+                        'assigned_by' => $event->user_id,
+                    ]
+                );
+
+                $nextEventId = EventUsherAssignment::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', 'active')
+                    ->where('event_id', '!=', $event->id)
+                    ->latest('assigned_at')
+                    ->value('event_id');
+
+                if ($nextEventId === null) {
+                    $user->tokens()->delete();
+                }
+
+                $user->forceFill(['event_id' => $nextEventId])->save();
+
+                $calling->deactivateUser($event, (int) $user->id);
+            }
+        });
+
+        AuditLogger::forModel(
+            'event.ended',
+            'Event "'.$event->title.'" was ended; its gate accounts were released for reuse.',
+            $event
+        );
+
+        return response()->json([
+            'event' => new EventResource($event->refresh()->loadGuestStats()),
+        ]);
     }
 
     public function destroy(Event $event): Response

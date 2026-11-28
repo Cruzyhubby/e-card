@@ -79,8 +79,10 @@ export default function UshersPage() {
     );
   }, [ushers, search]);
 
+  const assignableEvents = events.filter((event) => event.phase !== 'ended');
+
   const openCreate = () => {
-    setForm({ ...EMPTY_FORM, event_id: events[0]?.id ? String(events[0].id) : '' });
+    setForm({ ...EMPTY_FORM, event_id: assignableEvents[0]?.id ? String(assignableEvents[0].id) : '' });
     setFormError('');
     setFormErrors({});
     setCreateOpen(true);
@@ -418,17 +420,17 @@ export default function UshersPage() {
               id="usher-event"
               value={form.event_id}
               onChange={(changeEvent) => setForm((current) => ({ ...current, event_id: changeEvent.target.value }))}
-              disabled={!events.length}
+              disabled={!assignableEvents.length}
             >
-              {events.length ? (
-                events.map((event) => (
+              {assignableEvents.length ? (
+                assignableEvents.map((event) => (
                   <option key={event.id} value={event.id}>
                     {event.title}
                     {event.event_date ? ` · ${event.event_date}` : ''}
                   </option>
                 ))
               ) : (
-                <option value="">Create an event first</option>
+                <option value="">Create an upcoming event first</option>
               )}
             </Select>
           </Field>

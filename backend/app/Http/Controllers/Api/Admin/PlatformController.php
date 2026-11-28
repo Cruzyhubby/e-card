@@ -10,27 +10,25 @@ use App\Models\MessageDispatch;
 use App\Models\User;
 use App\Services\PlatformSettings;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Carbon;
 
 class PlatformController extends Controller
 {
     public function __invoke(PlatformSettings $settings): JsonResponse
     {
-        $today = Carbon::today()->toDateString();
-
         $organizerQuery = User::query()->where('role', 'organizer');
 
         $recentEvents = Event::query()
             ->with('owner:id,name,email')
             ->orderByDesc('created_at')
             ->limit(6)
-            ->get(['id', 'user_id', 'title', 'host_name', 'event_date', 'invitation_status', 'accent_color', 'created_at'])
+            ->get(['id', 'user_id', 'title', 'host_name', 'event_date', 'invitation_status', 'ended_at', 'accent_color', 'created_at'])
             ->map(fn (Event $event): array => [
                 'id' => (int) $event->id,
                 'title' => $event->title,
                 'host_name' => $event->host_name,
                 'event_date' => $event->event_date?->format('Y-m-d'),
                 'invitation_status' => $event->invitation_status,
+                'phase' => $event->phase,
                 'accent_color' => $event->accent_color,
                 'created_at' => $event->created_at?->toIso8601String(),
                 'organizer' => $event->owner !== null
@@ -57,9 +55,10 @@ class PlatformController extends Controller
                 'organizers_active' => (clone $organizerQuery)->where('status', 'active')->count(),
                 'organizers_suspended' => (clone $organizerQuery)->where('status', 'suspended')->count(),
                 'events' => Event::query()->count(),
-                'events_live' => Event::query()->where('invitation_status', 'live')->count(),
-                'events_draft' => Event::query()->where('invitation_status', 'draft')->count(),
-                'events_upcoming' => Event::query()->where('event_date', '>=', $today)->count(),
+                'events_live' => Event::query()->live()->count(),
+                'events_draft' => Event::query()->draft()->count(),
+                'events_ended' => Event::query()->ended()->count(),
+                'events_upcoming' => Event::query()->draft()->count(),
                 'ushers' => User::query()->where('role', 'usher')->count(),
                 'dispatches' => MessageDispatch::query()->count(),
                 'dispatches_sent' => MessageDispatch::query()->where('status', 'sent')->count(),

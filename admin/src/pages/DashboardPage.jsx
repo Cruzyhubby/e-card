@@ -74,7 +74,9 @@ export default function DashboardPage() {
     vip_guests: events.reduce((sum, event) => sum + event.vip_count, 0),
   };
 
-  const liveCount = events.filter((event) => event.invitation_status === 'live').length;
+  const liveCount = events.filter((event) => event.phase === 'live').length;
+  const endedCount = events.filter((event) => event.phase === 'ended').length;
+  const draftCount = Math.max(events.length - liveCount - endedCount, 0);
   const invitationRate = percent(metrics.cards_sent, metrics.total_guests);
   const recent = dashboard?.recent_check_ins ?? [];
 
@@ -181,7 +183,7 @@ export default function DashboardPage() {
               icon={CalendarDays}
               label="Total events"
               value={formatNumber(metrics.total_events)}
-              hint={`${liveCount} live · ${Math.max(metrics.total_events - liveCount, 0)} draft`}
+              hint={`${liveCount} live · ${draftCount} draft${endedCount ? ` · ${endedCount} ended` : ''}`}
               tone="violet"
               sparkline={SPARKS.events}
               delay={0}

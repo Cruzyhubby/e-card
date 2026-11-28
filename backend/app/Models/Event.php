@@ -23,6 +23,7 @@ class Event extends Model
         'description',
         'accent_color',
         'invitation_status',
+        'ended_at',
         'ecard_config',
         'settings',
     ];
@@ -42,9 +43,58 @@ class Event extends Model
             'event_date' => 'date',
             'total_seats' => 'integer',
             'total_tables' => 'integer',
+            'ended_at' => 'datetime',
             'ecard_config' => 'array',
             'settings' => 'array',
         ];
+    }
+
+    /**
+     * Lifecycle shown across the workspace: an event is a draft until its
+     * date arrives, live for the event day, and ended once the organizer
+     * closes it. Deriving it here keeps every surface consistent without a
+     * scheduler.
+     */
+    public function getPhaseAttribute(): string
+    {
+        if ($this->ended_at !== null) {
+            return 'ended';
+        }
+
+        if ($this->event_date !== null && $this->event_date->toDateString() <= now()->toDateString()) {
+            return 'live';
+        }
+
+        return 'draft';
+    }
+
+    public function isLive(): bool
+    {
+        return $this->phase === 'live';
+    }
+
+    public function isEnded(): bool
+    {
+        return $this->phase === 'ended';
+    }
+
+    public function scopeLive(Builder $query): Builder
+    {
+        return $query
+            ->whereNull('ended_at')
+            ->whereDate('event_date', '<=', now()->toDateString());
+    }
+
+    public function scopeDraft(Builder $query): Builder
+    {
+        return $query
+            ->whereNull('ended_at')
+            ->whereDate('event_date', '>', now()->toDateString());
+    }
+
+    public function scopeEnded(Builder $query): Builder
+    {
+        return $query->whereNotNull('ended_at');
     }
 
     public function owner(): BelongsTo

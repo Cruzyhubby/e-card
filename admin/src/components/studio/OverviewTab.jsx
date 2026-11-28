@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import { VALIDATION_META } from '../../lib/constants';
-import { cn, formatDate, formatNumber, formatTime, timeAgo } from '../../lib/utils';
+import { cn, formatDate, formatNumber, formatTime, phaseMeta, timeAgo } from '../../lib/utils';
 
 function MiniStat({ icon: Icon, label, value, sub, tone = 'violet' }) {
   const tones = {
@@ -304,9 +304,9 @@ export default function OverviewTab({ event, stats, logs, onTabChange, onEdit })
           </dl>
 
           <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3">
-            <span className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Campaign</span>
-            <Badge tone={event.invitation_status === 'live' ? 'emerald' : 'slate'} dot pulse={event.invitation_status === 'live'}>
-              {event.invitation_status === 'live' ? 'Live' : 'Draft'}
+            <span className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Event status</span>
+            <Badge tone={phaseMeta(event.phase).tone} dot pulse={phaseMeta(event.phase).pulse}>
+              {phaseMeta(event.phase).label}
             </Badge>
           </div>
         </div>

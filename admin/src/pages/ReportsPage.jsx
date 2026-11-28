@@ -5,7 +5,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { PageLoader } from '../components/ui/Skeleton';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
-import { cn, downloadBlob, formatDate, formatDateTime, formatNumber } from '../lib/utils';
+import { cn, downloadBlob, formatDate, formatDateTime, formatNumber, phaseMeta } from '../lib/utils';
 
 function Metric({ label, value, hint, tone = 'text-white' }) {
   return (
@@ -278,7 +278,7 @@ export default function ReportsPage() {
                   <td className="px-4 py-3 text-[11px] text-slate-400">{event.organizer || '—'}</td>
                   <td className="px-4 py-3 text-[11px] text-slate-400">{formatDate(event.event_date)}</td>
                   <td className="px-4 py-3">
-                    <Badge tone={event.invitation_status === 'live' ? 'emerald' : 'slate'}>{event.invitation_status}</Badge>
+                    <Badge tone={phaseMeta(event.phase).tone}>{phaseMeta(event.phase).label}</Badge>
                   </td>
                   <td className="px-4 py-3 text-right text-[11px] tabular-nums text-slate-300">{formatNumber(event.guests)}</td>
                   <td className="px-4 py-3 text-right text-[11px] tabular-nums text-emerald-300">{formatNumber(event.confirmed)}</td>

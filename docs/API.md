@@ -80,6 +80,8 @@ Constraints: `bg_color`, `accent_color`, `text_color` are hex `#RRGGBB`; `name_y
   "description": "",
   "accent_color": "#C084FC",
   "invitation_status": "draft",
+  "phase": "draft",
+  "ended_at": null,
   "ecard_config": { "...": "see above" },
   "guest_count": 48,
   "vip_count": 6,
@@ -90,7 +92,7 @@ Constraints: `bg_color`, `accent_color`, `text_color` are hex `#RRGGBB`; `name_y
 }
 ```
 `category` is one of `wedding`, `engagement`, `birthday`, `graduation`, `conference`, `gala`, `kitchen-party`, `send-off`, `seminar`, `other`.
-`invitation_status` is `draft` or `live` (set to `live` automatically on first successful dispatch).
+`invitation_status` is the campaign flag: `draft` or `live` (set to `live` automatically on first successful dispatch). `phase` is the event lifecycle: `draft` until the event date arrives, `live` from that date, and `ended` once the organizer ends it (`ended_at` is the ISO timestamp). Gate scanning only accepts passes while `phase` is `live`; sending invitations remains available in `draft`.
 
 ### Guest
 ```json
@@ -253,6 +255,9 @@ Response `200`: Event.
 
 ### PUT/PATCH `/api/events/{event}` (auth)
 Any subset of the create fields plus `invitation_status` and `ecard_config` (partial config merge allowed). Response `200`: Event.
+
+### POST `/api/events/{event}/end` (auth — event owner)
+Only allowed while `phase` is `live` (on or after the event date and not yet ended). Sets `ended_at`, marks the event's active usher assignments as ended, releases each usher account (`user.event_id` cleared, tokens revoked) and removes them from calling. Response `200`: `{ "event": Event }`. Ending twice or ending a future event returns `422` with an `event` validation error.
 
 ### DELETE `/api/events/{event}` (auth)
 Cascades guests and logs. Response `204`.
@@ -478,6 +483,7 @@ These endpoints manage gate accounts across every event owned by the authenticat
 Response `200`: `{ "data": [ GateAccount, ... ], "events": [ { "id": 1, "title": "...", "event_date": "2026-11-21", "invitation_status": "live" } ], "stats": { "total": 4, "active": 3, "suspended": 1, "assigned": 4, "scans": 29 } }`. A gate account includes `event_title`, `calling_enabled`, `scan_count` and `last_scan_at`.
 
 #### POST `/api/ushers` (auth — organizer)
+`event_id` must be one of the organizer's events that has not ended; ended events return `422`.
 Body: `{ "event_id": 1, "device_label": "GATE-01", "password": "gate-2026", "calling_enabled": false }`. `event_id` must be one of the organizer's events. The label is unique across gate accounts (case-insensitive) and the password must be at least 6 characters. Response `201`: `{ "usher": GateAccount }`.
 
 #### PATCH `/api/ushers/{usher}` (auth — organizer)
@@ -499,8 +505,11 @@ Body: `{ "device_label": "GATE-01", "password": "gate-2026", "calling_enabled": 
 The label must be unique across gate accounts (case-insensitive) and the password must be at least 6 characters. `calling_enabled` is optional.
 Response `201`: `{ "usher": Usher }` with `email` and `phone` null until the first person signs in and completes their profile.
 
+### GET `/api/events/{event}/ushers/available` (auth — organizer owner)
+Accounts owned by the organizer that are active and have no active assignment on any event. Each row: `{ id, device_label, name, email, phone, details_ready, last_event_title, last_assigned_at }`. Pass `usher_id` from this list to assign.
+
 ### POST `/api/events/{event}/ushers/assign` (auth — organizer owner)
-Body: `{ "device_label": "GATE-01", "calling_enabled": false }`. Reuses an existing gate account on another event; its previous active event is ended and its tokens are revoked. When the account is moved from another event the password is regenerated and returned once so the organizer can share it: `{ "usher": Usher, "moved_from": "Old event", "credentials": { "device_label": "GATE-01", "password": "…" } }` (`credentials` is `null` for a first-time assignment).
+Body: `{ "usher_id": 12, "calling_enabled": false }` (the legacy `device_label` lookup still works). An account with an active assignment on another event returns `422` until that event is ended. Accounts released by an ended event keep their password (no `credentials` in the response); an account taken from a running event gets a new password and is signed out. Ended events return `422`.
 
 ### PATCH `/api/events/{event}/ushers/{usher}` (auth — organizer owner)
 Body: `{ "device_label": "GATE-02", "password": "new-secret" }` — `password` is optional; omit it to keep the current password.

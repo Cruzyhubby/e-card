@@ -235,3 +235,11 @@ export const fakeQrMatrix = (seed = '', size = 25) => {
 
   return matrix;
 };
+
+export const PHASE_META = {
+  draft: { label: 'Draft', tone: 'slate', pulse: false },
+  live: { label: 'Live', tone: 'emerald', pulse: true },
+  ended: { label: 'Ended', tone: 'amber', pulse: false },
+};
+
+export const phaseMeta = (phase) => PHASE_META[phase] || PHASE_META.draft;
