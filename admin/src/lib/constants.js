@@ -143,7 +143,14 @@ export const DEFAULT_ECARD = {
   name_y: 58,
   qr_position: 'bottom-center',
   qr_size: 132,
+  card_type_position: 'above',
 };
+
+export const CARD_TYPE_POSITIONS = [
+  { value: 'above', label: 'Above QR' },
+  { value: 'below', label: 'Below QR' },
+  { value: 'hidden', label: 'Hide' },
+];
 
 export const QR_POSITIONS = [
   { value: 'bottom-left', label: 'Left' },

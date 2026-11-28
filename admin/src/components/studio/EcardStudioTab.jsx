@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Check, Eye, Palette, QrCode, RotateCcw, Save, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Check, Eye, Palette, QrCode, RotateCcw, Save, SlidersHorizontal, Sparkles, Ticket } from 'lucide-react';
 import EcardPreview from '../ui/EcardPreview';
 import { Field, Select } from '../ui/Field';
 import DesignWorkflowPanel from './DesignWorkflowPanel';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../lib/api';
-import { DEFAULT_ECARD, E_CARD_TEMPLATES, QR_POSITIONS } from '../../lib/constants';
+import { DEFAULT_ECARD, E_CARD_TEMPLATES, CARD_TYPE_POSITIONS, QR_POSITIONS } from '../../lib/constants';
 import { cn, hexToHsl, hslToHex } from '../../lib/utils';
 
 function ColorField({ label, value, onChange }) {
@@ -218,6 +218,33 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
               step={4}
               onChange={update('qr_size')}
             />
+
+            <div>
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
+                <Ticket className="h-3.5 w-3.5 text-slate-500" />
+                Card type label
+              </p>
+              <div className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.02] p-1">
+                {CARD_TYPE_POSITIONS.map((position) => (
+                  <button
+                    key={position.value}
+                    type="button"
+                    onClick={() => update('card_type_position')(position.value)}
+                    className={cn(
+                      'rounded-lg py-2 text-[10px] font-semibold transition',
+                      design.card_type_position === position.value
+                        ? 'bg-accent-500/20 text-accent-200'
+                        : 'text-slate-500 hover:text-slate-300',
+                    )}
+                  >
+                    {position.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[10px] text-slate-500">
+                Shows the guest&apos;s type (Single, Double, Group, VIP). Defaults to above the QR.
+              </p>
+            </div>
           </div>
 
           <div className="mt-5">

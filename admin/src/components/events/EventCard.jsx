@@ -163,14 +163,20 @@ export default function EventCard({ event, index = 0, onOpen, onEdit, onRequestD
           <div className="mt-4">
             <div className="flex items-center justify-between text-[10px]">
               <span className="font-medium uppercase tracking-[0.1em] text-slate-500">Capacity used</span>
-              <span className="tabular font-semibold text-slate-300">{occupancy}%</span>
+              <span className={cn('tabular font-semibold', event.total_seats > 0 ? 'text-slate-300' : 'text-slate-600')}>
+                {event.total_seats > 0 ? `${occupancy}%` : 'Not set'}
+              </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-accent-500 to-accent-300 transition-all duration-700"
-                style={{ width: `${Math.min(occupancy, 100)}%` }}
-              />
-            </div>
+            {event.total_seats > 0 ? (
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-accent-500 to-accent-300 transition-all duration-700"
+                  style={{ width: `${Math.min(occupancy, 100)}%` }}
+                />
+              </div>
+            ) : (
+              <p className="mt-1.5 text-[10px] text-slate-600">Add seats anytime if you plan a seating arrangement.</p>
+            )}
           </div>
         </div>
       </div>

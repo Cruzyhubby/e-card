@@ -29,8 +29,8 @@ const toForm = (event) => {
     event_date: event.event_date || '',
     start_time: event.start_time || '18:00',
     venue: event.venue || '',
-    total_seats: String(event.total_seats ?? ''),
-    total_tables: String(event.total_tables ?? ''),
+    total_seats: event.total_seats ? String(event.total_seats) : '',
+    total_tables: event.total_tables ? String(event.total_tables) : '',
     description: event.description || '',
     accent_color: event.accent_color || '#C49A3C',
   };
@@ -73,8 +73,12 @@ export default function EventFormModal({ open, onClose, onSubmit, event = null }
     if (!form.event_date) next.event_date = 'Choose a date.';
     if (!form.start_time) next.start_time = 'Choose a start time.';
     if (!form.venue.trim()) next.venue = 'Where is it happening?';
-    if (!form.total_seats || Number(form.total_seats) < 1) next.total_seats = 'At least one seat.';
-    if (form.total_tables === '' || Number(form.total_tables) < 0) next.total_tables = 'Enter a table count.';
+    if (form.total_seats !== '' && Number(form.total_seats) < 1) {
+      next.total_seats = 'Enter at least one seat, or leave it blank.';
+    }
+    if (form.total_tables !== '' && Number(form.total_tables) < 0) {
+      next.total_tables = 'Enter zero or more tables, or leave it blank.';
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -91,8 +95,8 @@ export default function EventFormModal({ open, onClose, onSubmit, event = null }
         host_name: form.host_name.trim(),
         venue: form.venue.trim(),
         description: form.description.trim(),
-        total_seats: Number(form.total_seats),
-        total_tables: Number(form.total_tables),
+        total_seats: form.total_seats === '' ? null : Number(form.total_seats),
+        total_tables: form.total_tables === '' ? null : Number(form.total_tables),
       };
       const saved = await onSubmit(payload);
       onClose?.(saved);
@@ -233,7 +237,12 @@ export default function EventFormModal({ open, onClose, onSubmit, event = null }
         </Field>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Total seats" htmlFor="event-seats" required error={errors.total_seats}>
+          <Field
+            label="Total seats"
+            htmlFor="event-seats"
+            hint="Optional — leave blank if seating will be arranged later."
+            error={errors.total_seats}
+          >
             <div className="relative">
               <Users className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <Input
@@ -249,7 +258,12 @@ export default function EventFormModal({ open, onClose, onSubmit, event = null }
             </div>
           </Field>
 
-          <Field label="Total tables" htmlFor="event-tables" required error={errors.total_tables}>
+          <Field
+            label="Total tables"
+            htmlFor="event-tables"
+            hint="Optional — powers table plans and guest seating."
+            error={errors.total_tables}
+          >
             <Input
               id="event-tables"
               type="number"

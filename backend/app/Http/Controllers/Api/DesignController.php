@@ -143,7 +143,7 @@ class DesignController extends Controller
         }
 
         $validator = Validator::make(['config' => $config], [
-            'config' => ['required', 'array:template,bg_color,accent_color,text_color,name_y,qr_position,qr_size'],
+            'config' => ['required', 'array:template,bg_color,accent_color,text_color,name_y,qr_position,qr_size,card_type_position'],
             'config.template' => ['sometimes', 'string', 'in:'.implode(',', config('eclat.ecard.templates'))],
             'config.bg_color' => ['sometimes', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'config.accent_color' => ['sometimes', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
@@ -151,6 +151,7 @@ class DesignController extends Controller
             'config.name_y' => ['sometimes', 'integer', 'between:20,80'],
             'config.qr_position' => ['sometimes', 'string', 'in:'.implode(',', config('eclat.ecard.qr_positions'))],
             'config.qr_size' => ['sometimes', 'integer', 'between:88,180'],
+            'config.card_type_position' => ['sometimes', 'string', 'in:'.implode(',', config('eclat.ecard.card_type_positions'))],
         ]);
 
         if ($validator->fails()) {

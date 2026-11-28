@@ -1,4 +1,4 @@
-import { DEFAULT_ECARD } from '../../lib/constants';
+import { DEFAULT_ECARD, cardTypeMeta } from '../../lib/constants';
 import { cn, formatDate, formatTime, initials } from '../../lib/utils';
 import FauxQr from './FauxQr';
 
@@ -16,6 +16,10 @@ export default function EcardPreview({ event, guest, config, className }) {
   const monogram = initials(host);
   const qrWidth = Math.min(Math.max((Number(design.qr_size) || 132) / 480 * 100, 16), 34);
   const muted = { color: design.text_color, opacity: 0.6 };
+  const cardTypeLabel = guest?.card_type && design.card_type_position !== 'hidden'
+    ? `${cardTypeMeta(guest.card_type).shortLabel} pass`
+    : null;
+  const cardTypeBelow = design.card_type_position === 'below';
 
   return (
     <div
@@ -146,14 +150,32 @@ export default function EcardPreview({ event, guest, config, className }) {
         className={cn('absolute bottom-[5.5%] z-10 flex flex-col items-center', QR_ALIGN[design.qr_position])}
         style={{ width: `${qrWidth}%` }}
       >
-        <div className="w-full rounded-[1.1cqw] bg-white p-[1.5cqw] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.8)]">
-          <FauxQr
-            seed={guest?.qr_token || 'fahari-preview'}
-            fg="#0A1712"
-            bg="#FFFFFF"
-            className="h-auto w-full"
-            size={160}
-          />
+        <div className="relative w-full">
+          {cardTypeLabel ? (
+            <p
+              className="absolute inset-x-0 text-center font-semibold uppercase"
+              style={{
+                color: design.accent_color,
+                opacity: 0.9,
+                fontSize: '1.6cqw',
+                letterSpacing: '0.28em',
+                ...(cardTypeBelow
+                  ? { top: '100%', marginTop: '3.4cqw' }
+                  : { bottom: '100%', marginBottom: '1.2cqw' }),
+              }}
+            >
+              {cardTypeLabel}
+            </p>
+          ) : null}
+          <div className="rounded-[1.1cqw] bg-white p-[1.5cqw] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.8)]">
+            <FauxQr
+              seed={guest?.qr_token || 'fahari-preview'}
+              fg="#0A1712"
+              bg="#FFFFFF"
+              className="h-auto w-full"
+              size={160}
+            />
+          </div>
         </div>
         <p
           className="mt-[1.3cqw] text-center font-semibold uppercase"

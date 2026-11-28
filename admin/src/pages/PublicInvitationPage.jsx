@@ -16,13 +16,15 @@ import EcardPreview from '../components/ui/EcardPreview';
 import Badge from '../components/ui/Badge';
 import { PageLoader } from '../components/ui/Skeleton';
 import { api, apiOrigin } from '../lib/api';
-import { formatDate, formatTime } from '../lib/utils';
+import { downloadBlob, formatDate, formatTime } from '../lib/utils';
 
 export default function PublicInvitationPage() {
   const { token } = useParams();
   const [invitation, setInvitation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -46,6 +48,45 @@ export default function PublicInvitationPage() {
 
   const ecardUrl = `${apiOrigin}/api/invitations/${token}/ecard.svg`;
   const ecardDownloadUrl = ecardUrl ? `${ecardUrl}?download=1` : null;
+
+  const downloadEcardAsPng = async () => {
+    if (!ecardUrl || downloading) return;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      const response = await fetch(ecardUrl, { headers: { Accept: 'image/svg+xml' } });
+      if (!response.ok) throw new Error('The e-card could not be loaded.');
+      const svgBlob = new Blob([await response.text()], { type: 'image/svg+xml;charset=utf-8' });
+      const svgObjectUrl = URL.createObjectURL(svgBlob);
+      try {
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error('The e-card could not be prepared.'));
+          image.src = svgObjectUrl;
+        });
+        const scale = 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = (image.naturalWidth || 480) * scale;
+        canvas.height = (image.naturalHeight || 680) * scale;
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!png) throw new Error('The e-card could not be prepared.');
+        const slug = `${event.title} ${guest.name}`
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 80);
+        downloadBlob(`${slug || 'fahari-invitation'}.png`, png);
+      } finally {
+        URL.revokeObjectURL(svgObjectUrl);
+      }
+    } catch (downloadFailure) {
+      setDownloadError(downloadFailure.message || 'The PNG download failed.');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const brand = <Brand size="md" />;
 
@@ -192,17 +233,33 @@ export default function PublicInvitationPage() {
             </div>
 
             <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-              {ecardDownloadUrl && !isCancelled ? (
-                <a href={ecardDownloadUrl} download className="btn-primary flex-1">
-                  <Download className="h-4 w-4" />
-                  Download e-card
-                </a>
+              {ecardUrl && !isCancelled ? (
+                <button
+                  type="button"
+                  onClick={downloadEcardAsPng}
+                  disabled={downloading}
+                  className="btn-primary flex-1"
+                >
+                  <Download className={downloading ? 'h-4 w-4 animate-pulse' : 'h-4 w-4'} />
+                  {downloading ? 'Preparing PNG…' : 'Download e-card (PNG)'}
+                </button>
               ) : null}
               <span className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-[11px] text-slate-500">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Verified against the live guest list
               </span>
             </div>
+
+            {downloadError ? (
+              <p className="mt-3 text-[11px] leading-relaxed text-rose-300">
+                {downloadError}{' '}
+                {ecardDownloadUrl ? (
+                  <a href={ecardDownloadUrl} download className="font-semibold underline underline-offset-2">
+                    Download the SVG instead
+                  </a>
+                ) : null}
+              </p>
+            ) : null}
 
             {event.description ? (
               <p className="mt-6 border-t border-white/[0.07] pt-5 text-xs leading-relaxed text-slate-500">

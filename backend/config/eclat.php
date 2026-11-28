@@ -100,6 +100,11 @@ return [
             'bottom-center',
             'bottom-right',
         ],
+        'card_type_positions' => [
+            'above',
+            'below',
+            'hidden',
+        ],
         'name_y_min' => 20,
         'name_y_max' => 80,
         'qr_size_min' => 88,

@@ -72,6 +72,8 @@ class EventController extends Controller
         $data['user_id'] = $request->user()->id;
         $data['accent_color'] = $data['accent_color'] ?? '#C49A3C';
         $data['description'] = $data['description'] ?? '';
+        $data['total_seats'] = $data['total_seats'] ?? 0;
+        $data['total_tables'] = $data['total_tables'] ?? 0;
         $data['invitation_status'] = 'draft';
         $data['ecard_config'] = array_replace(
             EcardRendererService::defaultConfig($data['accent_color']),
@@ -100,6 +102,12 @@ class EventController extends Controller
         $this->authorize('update', $event);
 
         $data = $request->validated();
+
+        foreach (['total_seats', 'total_tables'] as $capacityKey) {
+            if (array_key_exists($capacityKey, $data) && $data[$capacityKey] === null) {
+                $data[$capacityKey] = 0;
+            }
+        }
 
         if (array_key_exists('ecard_config', $data)) {
             $data['ecard_config'] = array_replace(

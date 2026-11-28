@@ -218,7 +218,8 @@ export default function EventStudioPage() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5 text-slate-500" />
-              {formatNumber(event.guest_count)} guests · {formatNumber(event.total_tables)} tables
+              {formatNumber(event.guest_count)} guests
+              {event.total_tables ? ` · ${formatNumber(event.total_tables)} tables` : ''}
             </span>
             <span className="inline-flex items-center gap-1.5 text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" />

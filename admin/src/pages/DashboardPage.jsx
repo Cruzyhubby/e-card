@@ -13,6 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import DashboardHero from '../components/dashboard/DashboardHero';
 import EventCard from '../components/events/EventCard';
 import EventFormModal from '../components/events/EventFormModal';
 import Badge from '../components/ui/Badge';
@@ -20,7 +21,6 @@ import ConfirmDialog from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
 import { SkeletonCard } from '../components/ui/Skeleton';
 import StatCard from '../components/ui/StatCard';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { EVENT_CATEGORIES, VALIDATION_META } from '../lib/constants';
@@ -33,22 +33,7 @@ const SPARKS = {
   checked: [0, 2, 6, 9, 18, 27, 38],
 };
 
-const todayLabel = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-}).format(new Date());
-
-function greetingForNow() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
 export default function DashboardPage() {
-  const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [events, setEvents] = useState([]);
@@ -146,37 +131,34 @@ export default function DashboardPage() {
     }
   };
 
-  const firstName = user?.name?.split(' ')[0] || 'there';
-
   return (
     <div className="space-y-8">
-      <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent-400" />
-            {todayLabel}
-          </p>
-          <h1 className="mt-3 text-balance text-[30px] font-bold leading-tight tracking-[-0.03em] text-white sm:text-[38px]">
-            {greetingForNow()},{' '}
-            <span className="font-serif font-normal italic text-accent-300">{firstName}.</span>
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
-            {events.length
-              ? `You have ${metrics.total_guests.toLocaleString()} guests across ${events.length} events. ${liveCount} invitation ${liveCount === 1 ? 'campaign is' : 'campaigns are'} live.`
-              : 'Create your first event to start designing invitations and managing guests.'}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={() => navigate('/settings')} className="btn-secondary">
-            <ScanLine className="h-4 w-4 text-accent-300" />
-            Gate scanner
-          </button>
-          <button type="button" onClick={openCreate} className="btn-primary">
-            <Plus className="h-4 w-4" />
-            New event
-          </button>
-        </div>
-      </section>
+      <DashboardHero
+        roleLabel="organizer"
+        subtitle={
+          events.length
+            ? `You have ${metrics.total_guests.toLocaleString()} guests across ${events.length} events. ${liveCount} invitation ${liveCount === 1 ? 'campaign is' : 'campaigns are'} live.`
+            : 'Create your first event to start designing invitations and managing guests.'
+        }
+        capabilities={[
+          { icon: CalendarDays, label: 'Event production' },
+          { icon: Sparkles, label: 'E-card studio' },
+          { icon: ScanLine, label: 'Gate accounts' },
+          { icon: CheckCircle2, label: 'Live check-ins' },
+        ]}
+        actions={
+          <>
+            <button type="button" onClick={() => navigate('/ushers')} className="btn-secondary">
+              <ScanLine className="h-4 w-4 text-accent-300" />
+              Gate accounts
+            </button>
+            <button type="button" onClick={openCreate} className="btn-primary">
+              <Plus className="h-4 w-4" />
+              New event
+            </button>
+          </>
+        }
+      />
 
       {error ? (
         <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-rose-400/25 bg-rose-500/10 px-5 py-4 sm:flex-row sm:items-center">
@@ -208,7 +190,11 @@ export default function DashboardPage() {
               icon={Ticket}
               label="Total capacity"
               value={formatNumber(metrics.total_capacity)}
-              hint="Seats configured across venues"
+              hint={
+                metrics.total_capacity > 0
+                  ? 'Seats configured across venues'
+                  : 'Optional — add seats when a plan is set'
+              }
               tone="sky"
               sparkline={SPARKS.capacity}
               delay={60}

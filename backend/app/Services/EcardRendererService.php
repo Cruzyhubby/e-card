@@ -56,7 +56,7 @@ class EcardRendererService
     ];
 
     /**
-     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_y: int, qr_position: string, qr_size: int}
+     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_y: int, qr_position: string, qr_size: int, card_type_position: string}
      */
     public static function defaultConfig(?string $accentColor = null): array
     {
@@ -68,13 +68,14 @@ class EcardRendererService
             'name_y' => 58,
             'qr_position' => 'bottom-center',
             'qr_size' => 132,
+            'card_type_position' => 'above',
         ];
     }
 
     /**
      * Resolve a safe, complete e-card configuration for an event.
      *
-     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_y: int, qr_position: string, qr_size: int}
+     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_y: int, qr_position: string, qr_size: int, card_type_position: string}
      */
     public function configFor(Event $event): array
     {
@@ -90,6 +91,10 @@ class EcardRendererService
             ? (string) $config['qr_position']
             : 'bottom-center';
 
+        $cardTypePosition = in_array($config['card_type_position'] ?? null, config('eclat.ecard.card_type_positions'), true)
+            ? (string) $config['card_type_position']
+            : 'above';
+
         return [
             'template' => $template,
             'bg_color' => self::sanitizeHex($config['bg_color'] ?? null) ?? $palette['bg_color'],
@@ -100,6 +105,7 @@ class EcardRendererService
             'name_y' => max(20, min(80, (int) ($config['name_y'] ?? 58))),
             'qr_position' => $qrPosition,
             'qr_size' => max(88, min(180, (int) ($config['qr_size'] ?? 132))),
+            'card_type_position' => $cardTypePosition,
         ];
     }
 
@@ -414,6 +420,21 @@ class EcardRendererService
         $qrSize = (int) round($boxWidth - ($padding * 2));
 
         $html = [];
+        if ($config['card_type_position'] !== 'hidden') {
+            $html[] = $this->text(
+                $boxX + ($boxWidth / 2),
+                $config['card_type_position'] === 'below'
+                    ? $boxY + $boxHeight + 26.4
+                    : $boxY - 6.72,
+                mb_strtoupper($this->cardTypeLabel($guest)),
+                $accent,
+                7.68,
+                '600',
+                'middle',
+                2.11,
+                0.9
+            );
+        }
         $html[] = '<defs><filter id="eclat-qr-shadow" x="-40%" y="-40%" width="180%" height="180%">'
             .'<feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>'
             .'</filter></defs>';
@@ -445,6 +466,18 @@ class EcardRendererService
         );
 
         return implode('', $html);
+    }
+
+    private function cardTypeLabel(Guest $guest): string
+    {
+        $label = match ($guest->card_type) {
+            'double' => 'Double',
+            'group' => 'Group',
+            'vip' => 'VIP',
+            default => 'Single',
+        };
+
+        return $label.' pass';
     }
 
     private function qrSvg(string $content, int $size, int $x, int $y, string $accent, string $textColor): string

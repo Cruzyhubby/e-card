@@ -90,20 +90,24 @@ function CapacityRing({ stats }) {
         </div>
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
           <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-500">Capacity used</p>
-          <p className="tabular mt-1 text-lg font-bold text-white">{stats.capacity_used_pct}%</p>
+          <p className={cn('tabular mt-1 text-lg font-bold', stats.seats > 0 ? 'text-white' : 'text-slate-600')}>
+            {stats.seats > 0 ? `${stats.capacity_used_pct}%` : 'Not set'}
+          </p>
         </div>
       </div>
       <div className="mt-4">
         <div className="flex items-center justify-between text-[10px] text-slate-500">
           <span>{stats.seats_filled} guests on list</span>
-          <span>{stats.seats} seats available</span>
+          <span>{stats.seats > 0 ? `${stats.seats} seats available` : 'Capacity not set'}</span>
         </div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-accent-500 to-accent-300"
-            style={{ width: `${Math.min(stats.capacity_used_pct, 100)}%` }}
-          />
-        </div>
+        {stats.seats > 0 ? (
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-accent-500 to-accent-300"
+              style={{ width: `${Math.min(stats.capacity_used_pct, 100)}%` }}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -281,7 +285,14 @@ export default function OverviewTab({ event, stats, logs, onTabChange, onEdit })
               <div>
                 <dt className="text-[10px] uppercase tracking-[0.12em] text-slate-600">Format</dt>
                 <dd className="mt-0.5 font-medium text-slate-200">
-                  {formatNumber(event.total_tables)} tables · {formatNumber(event.total_seats)} seats
+                  {event.total_tables || event.total_seats
+                    ? [
+                        event.total_tables ? `${formatNumber(event.total_tables)} tables` : null,
+                        event.total_seats ? `${formatNumber(event.total_seats)} seats` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'To be arranged'}
                 </dd>
               </div>
             </div>

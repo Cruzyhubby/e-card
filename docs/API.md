@@ -59,10 +59,11 @@ Usher accounts are ordinary user accounts managed by the organizer. They sign in
   "text_color": "#F8FAFC",
   "name_y": 46,
   "qr_position": "bottom-center",
-  "qr_size": 132
+  "qr_size": 132,
+  "card_type_position": "above"
 }
 ```
-Constraints: `bg_color`, `accent_color`, `text_color` are hex `#RRGGBB`; `name_y` integer 20–80 (percent from top); `qr_position` is `bottom-left` | `bottom-center` | `bottom-right`; `qr_size` integer 88–180 (px at 480px preview width).
+Constraints: `bg_color`, `accent_color`, `text_color` are hex `#RRGGBB`; `name_y` integer 20–80 (percent from top); `qr_position` is `bottom-left` | `bottom-center` | `bottom-right`; `qr_size` integer 88–180 (px at 480px preview width); `card_type_position` places the guest card-type label `above` | `below` the QR block or hides it (`hidden`), defaulting to `above`.
 
 ### Event
 ```json
@@ -243,7 +244,8 @@ Organizers receive only their own events; a usher receives exactly the one event
   "accent_color": "#C084FC"
 }
 ```
-Required: `title`, `category`, `host_name`, `event_date`, `start_time`, `venue`, `total_seats`, `total_tables`.
+Required: `title`, `category`, `host_name`, `event_date`, `start_time`, `venue`.
+Optional: `total_seats`, `total_tables` (omit or send `null` when seating is arranged separately; stored as `0` until set). `total_seats` must be at least 1 when provided.
 Response `201`: Event. A default `ecard_config` is generated (disabled=no). No guests are created.
 
 ### GET `/api/events/{event}` (auth)
