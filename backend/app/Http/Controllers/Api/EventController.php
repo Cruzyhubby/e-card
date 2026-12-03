@@ -12,7 +12,6 @@ use App\Models\EventUsherAssignment;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\CallingService;
-use App\Services\DesignService;
 use App\Services\EcardRendererService;
 use App\Services\MessagingService;
 use App\Services\TableOccupancyService;
@@ -101,7 +100,7 @@ class EventController extends Controller
         return new EventResource($event->loadGuestStats());
     }
 
-    public function update(UpdateEventRequest $request, Event $event, TableOccupancyService $tables, DesignService $designs): EventResource
+    public function update(UpdateEventRequest $request, Event $event, TableOccupancyService $tables): EventResource
     {
         $this->authorize('update', $event);
 
@@ -123,10 +122,6 @@ class EventController extends Controller
         $planChanged = array_key_exists('total_tables', $data) || array_key_exists('total_seats', $data);
 
         $event->update($data);
-
-        if (array_key_exists('ecard_config', $data)) {
-            $designs->syncWorkingCopy($event, $request->user(), (array) $event->ecard_config);
-        }
 
         if ($planChanged) {
             $tables->syncEventPlan($event);

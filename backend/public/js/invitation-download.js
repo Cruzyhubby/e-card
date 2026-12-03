@@ -37,10 +37,15 @@
 
     function toPng(image) {
         return new Promise(function (resolve, reject) {
-            var scale = 2;
+            var naturalWidth = image.naturalWidth || 480;
+            var naturalHeight = image.naturalHeight || 680;
+            // Built-in layouts render crisply at 2×; uploads save at their native
+            // size, shrinking only past 2400 px so mobile canvases stay safe.
+            var longSide = Math.max(naturalWidth, naturalHeight);
+            var scale = longSide < 960 ? 2 : Math.min(1, 2400 / longSide);
             var canvas = document.createElement('canvas');
-            canvas.width = (image.naturalWidth || 480) * scale;
-            canvas.height = (image.naturalHeight || 680) * scale;
+            canvas.width = Math.round(naturalWidth * scale);
+            canvas.height = Math.round(naturalHeight * scale);
             canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
 
             var dataUrl = null;

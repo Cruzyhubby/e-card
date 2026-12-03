@@ -346,9 +346,9 @@ Response `200`, `Content-Type: image/png`, 720×720. Scannable QR whose payload 
 ### GET `/i/{qr_token}` (public, web)
 Guest portal: renders the studio-accurate e-card, event details, and a prominent **Download e-card** button (SVG attachment). This is the destination of both the distribution QR and the QR printed on the card.
 
-## Design studio & approvals
+## Design studio
 
-Every event keeps a versioned design history. A design is either a studio configuration or an uploaded SVG/PNG/JPG artwork. Invitations cannot be sent while the newest version is a draft, awaiting approval, or returned for changes; approval also copies the version config onto `events.ecard_config`, and the renderer uses the approved artwork as the e-card background with the guest name and live QR overlaid.
+Every event keeps a versioned design history. A design is an uploaded SVG/PNG/JPG artwork (or a library template). A new upload goes live immediately: the previous version is marked `superseded` and the renderer uses the newest artwork as the e-card background with the guest name, card label and live QR overlaid at the artwork's native resolution. Nothing waits for a customer approval step.
 
 ### GET `/api/templates` (auth — organizer or super admin)
 Query (optional): `category`, `search`. Returns `{ data: [Template], categories: [...] }`. Every staff account can reuse the shared library; `Template.owned` tells the UI whether the caller may edit or delete it.
@@ -367,34 +367,18 @@ Serves the stored artwork inline with `nosniff` and a sandbox CSP. Unsigned requ
 {
   "event": Event,
   "has_workflow": true,
-  "sending_allowed": false,
   "latest": Design,
-  "approved": Design,
-  "pending": Design,
-  "approval_url": "https://.../#/d/{approval_token}",
   "versions": [Design, ...]
 }
 ```
-`Design` carries `id`, `version`, `status`, `format`, `original_name`, `template`, `config`, `file_url`, `approved_at`, `approved_by_name`, `feedback`, `created_by`, `created_at`, `can_edit`, `needs_resubmit`.
+`Design` carries `id`, `version`, `status` (`active` or `superseded`), `format`, `original_name`, `template`, `config`, `file_url`, `created_by`, `created_at`.
 
 ### POST `/api/events/{event}/designs/template` — `{ template_id, config? }`
 ### POST `/api/events/{event}/designs/upload` — multipart `file`, `config` (JSON string)
-### POST `/api/events/{event}/designs/config` — `{ config }`
-Each creates a new draft version (`201`). `POST /api/events/{event}/designs/{design}/submit` moves a draft or returned version to `pending_approval`, rotates the 64-character `approval_token`, supersedes any other pending version, and returns `{ design, approval_url }`.
+Each creates a version (`201`) that is used immediately. Raster files must be at least 960×1200 px and at most `eclat.design_max_upload_kb`; SVG uploads are sanitised. The version config is copied onto `events.ecard_config`, and the guest-facing renderer overlays the current guest name, card label and live QR on the artwork.
 
-Saving an edited studio design after an approval automatically opens a new draft version, so sending re-locks until the customer approves the change.
-
-### GET `/api/design-previews/{token}` (public)
-`{ design, event, can_decide }`. The token is the random approval token, so customers review without an account.
-
-### POST `/api/design-previews/{token}` (public)
-```json
-{ "action": "approve|changes", "name": "Amina Hassan", "comment": "optional; required when action=changes" }
-```
-Approval supersedes older approvals, stamps `approved_by_name`/`approved_at`, applies the version config to the event, and re-enables sending. Requesting changes marks the version `rejected` with feedback; the organizer can edit and resubmit. A token whose version has already been decided returns `422` on further decisions.
-
-### GET `/api/design-previews/{token}/file` (public)
-Serves the uploaded artwork inline for the review page. Studio-config-only versions render through `EcardPreview` instead (`file_url` is `null`).
+### GET `/api/design-files/{design}` (signed URL)
+Serves the uploaded artwork inline with `nosniff` and a sandbox CSP. `Design.file_url` is a 12-hour signed URL.
 
 ## Check-in (usher scanner)
 

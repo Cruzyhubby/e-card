@@ -130,7 +130,7 @@ class EcardRendererService
         $accent = $config['accent_color'];
         $textColor = $config['text_color'];
 
-        $artwork = $event->approvedDesign();
+        $artwork = $event->currentDesign();
 
         if ($artwork !== null && $artwork->file_data !== null) {
             return $this->renderArtwork($guest, $config, $artwork->file_data, $artwork->format);
@@ -278,34 +278,107 @@ class EcardRendererService
     }
 
     /**
-     * Customer-approved artwork fills the canvas; the guest name and live QR
-     * are drawn on top so every invitation stays personalised and scannable.
+     * Uploaded artwork fills the canvas at its own resolution so the upload is
+     * never cropped or downsampled; the guest name and live QR are scaled onto
+     * it as an overlay layer.
      */
     private function renderArtwork(Guest $guest, array $config, string $fileData, ?string $format): string
     {
         $mime = DesignService::MIME[$format ?? 'svg'] ?? 'image/png';
+        [$width, $height] = $this->artworkSize($fileData, $format);
+
+        // Overlay zones are designed on a 480×680 grid; fit that grid inside the
+        // upload so the guest name, card label and QR stay inside the artwork.
+        $scale = min($width / self::WIDTH, $height / self::HEIGHT);
+        $offsetX = ($width - self::WIDTH * $scale) / 2;
+        $offsetY = ($height - self::HEIGHT * $scale) / 2;
 
         return implode('', [
             sprintf(
                 '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s">',
-                self::WIDTH,
-                self::HEIGHT,
-                self::WIDTH,
-                self::HEIGHT,
+                $width,
+                $height,
+                $width,
+                $height,
                 $this->escape($guest->name.' invitation')
             ),
             $this->fontStyles(),
+            sprintf('<rect width="%d" height="%d" fill="%s"/>', $width, $height, $config['bg_color']),
             sprintf(
-                '<image href="data:%s;base64,%s" x="0" y="0" width="%d" height="%d" preserveAspectRatio="xMidYMid slice"/>',
+                '<image href="data:%s;base64,%s" x="0" y="0" width="%d" height="%d" preserveAspectRatio="none"/>',
                 $mime,
                 $fileData,
-                self::WIDTH,
-                self::HEIGHT
+                $width,
+                $height
+            ),
+            sprintf(
+                '<g transform="translate(%s %s) scale(%s)">',
+                $this->num($offsetX),
+                $this->num($offsetY),
+                $this->num($scale)
             ),
             $this->guestBlock($guest, $config, $config['text_color'], $config['accent_color']),
             $this->qrBlock($guest, $config, $config['accent_color'], $config['text_color']),
+            '</g>',
             '</svg>',
         ]);
+    }
+
+    /**
+     * @return array{0: int, 1: int}
+     */
+    private function artworkSize(string $fileData, ?string $format): array
+    {
+        $binary = base64_decode($fileData, true);
+
+        if ($binary === false || $binary === '') {
+            return [self::WIDTH, self::HEIGHT];
+        }
+
+        if (($format ?? 'svg') === 'svg') {
+            return $this->svgSize($binary) ?? [self::WIDTH, self::HEIGHT];
+        }
+
+        $info = @getimagesizefromstring($binary);
+
+        if (! is_array($info) || (int) $info[0] < 1 || (int) $info[1] < 1) {
+            return [self::WIDTH, self::HEIGHT];
+        }
+
+        return [(int) $info[0], (int) $info[1]];
+    }
+
+    /**
+     * @return array{0: int, 1: int}|null
+     */
+    private function svgSize(string $svg): ?array
+    {
+        if (preg_match('/<svg\b[^>]*>/i', $svg, $matches) !== 1) {
+            return null;
+        }
+
+        $tag = $matches[0];
+
+        if (preg_match('/\bwidth="([\d.]+)(?:px)?"/i', $tag, $width) === 1
+            && preg_match('/\bheight="([\d.]+)(?:px)?"/i', $tag, $height) === 1) {
+            return [
+                max(1, (int) round((float) $width[1])),
+                max(1, (int) round((float) $height[1])),
+            ];
+        }
+
+        if (preg_match('/viewBox="([^"]+)"/i', $tag, $viewBox) === 1) {
+            $parts = preg_split('/[\s,]+/', trim($viewBox[1]));
+
+            if (is_array($parts) && count($parts) === 4) {
+                return [
+                    max(1, (int) round((float) $parts[2])),
+                    max(1, (int) round((float) $parts[3])),
+                ];
+            }
+        }
+
+        return null;
     }
 
     private function background(string $accent): string

@@ -12,7 +12,6 @@ import UshersPage from './pages/UshersPage';
 import UsherShiftsPage from './pages/UsherShiftsPage';
 import SettingsPage from './pages/SettingsPage';
 import PublicInvitationPage from './pages/PublicInvitationPage';
-import PublicDesignReviewPage from './pages/PublicDesignReviewPage';
 import PlatformOverviewPage from './pages/PlatformOverviewPage';
 import OrganizersPage from './pages/OrganizersPage';
 import ReportsPage from './pages/ReportsPage';
@@ -71,7 +70,6 @@ export default function App() {
       <ToastProvider>
         <Routes>
           <Route path="/i/:token" element={<PublicInvitationPage />} />
-          <Route path="/d/:token" element={<PublicDesignReviewPage />} />
           <Route
             path="/login"
             element={

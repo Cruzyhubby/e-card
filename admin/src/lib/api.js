@@ -174,13 +174,6 @@ export const api = {
     fromTemplate: (eventId, templateId, config = null) =>
       request(`/events/${eventId}/designs/template`, { method: 'POST', body: { template_id: templateId, config } }),
     upload: (eventId, formData) => request(`/events/${eventId}/designs/upload`, { method: 'POST', body: formData }),
-    fromConfig: (eventId, config) => request(`/events/${eventId}/designs/config`, { method: 'POST', body: { config } }),
-    submit: (eventId, designId) => request(`/events/${eventId}/designs/${designId}/submit`, { method: 'POST' }),
-  },
-
-  publicDesign: {
-    get: (token) => request(`/design-previews/${token}`),
-    decide: (token, payload) => request(`/design-previews/${token}`, { method: 'POST', body: payload }),
   },
 
   guests: {

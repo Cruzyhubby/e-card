@@ -190,14 +190,6 @@ return [
         'jpg',
     ],
 
-    'design_statuses' => [
-        'draft',
-        'pending_approval',
-        'approved',
-        'rejected',
-        'superseded',
-    ],
-
     'design_max_upload_kb' => 5120,
 
     /*

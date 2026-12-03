@@ -8,7 +8,6 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CallingController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DashboardController;
-use App\Http\Controllers\Api\DesignApprovalController;
 use App\Http\Controllers\Api\DesignController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\EventTableController;
@@ -37,9 +36,6 @@ Route::post('/invitations/{token}/rsvp', [InvitationController::class, 'rsvp'])-
 Route::get('/invitations/{token}/ecard.svg', [InvitationController::class, 'ecardSvg'])->middleware('throttle:60,1');
 Route::get('/invitations/{token}/qr.png', [InvitationController::class, 'ecardQr'])->middleware('throttle:60,1');
 
-Route::get('/design-previews/{token}', [DesignApprovalController::class, 'show'])->middleware('throttle:60,1');
-Route::post('/design-previews/{token}', [DesignApprovalController::class, 'decide'])->middleware('throttle:20,1');
-Route::get('/design-previews/{token}/file', [DesignApprovalController::class, 'file'])->middleware('throttle:60,1');
 Route::get('/design-files/{design}', [DesignController::class, 'file'])
     ->name('design-files.show')
     ->middleware('signed');
@@ -133,8 +129,6 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
         Route::get('/events/{event}/designs', [DesignController::class, 'index']);
         Route::post('/events/{event}/designs/template', [DesignController::class, 'fromTemplate']);
         Route::post('/events/{event}/designs/upload', [DesignController::class, 'fromUpload']);
-        Route::post('/events/{event}/designs/config', [DesignController::class, 'fromConfig']);
-        Route::post('/events/{event}/designs/{design}/submit', [DesignController::class, 'submit']);
 
         Route::middleware('super-admin')->prefix('admin')->group(function (): void {
             Route::get('/reports', [ReportController::class, 'platform']);

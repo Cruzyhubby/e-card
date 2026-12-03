@@ -152,7 +152,7 @@ class Event extends Model
         return $this->hasMany(DesignVersion::class);
     }
 
-    public function approvedDesign(): ?DesignVersion
+    public function currentDesign(): ?DesignVersion
     {
         return $this->designVersions()->where('status', 'approved')->orderByDesc('version')->first();
     }

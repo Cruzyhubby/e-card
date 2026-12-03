@@ -2,10 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DesignVersion extends Model
 {
@@ -20,10 +18,6 @@ class DesignVersion extends Model
         'file_data',
         'original_name',
         'config',
-        'approval_token',
-        'approved_at',
-        'approved_by_name',
-        'feedback',
         'created_by',
     ];
 
@@ -32,7 +26,6 @@ class DesignVersion extends Model
         return [
             'version' => 'integer',
             'config' => 'array',
-            'approved_at' => 'datetime',
         ];
     }
 
@@ -49,15 +42,5 @@ class DesignVersion extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
-    }
-
-    public function approvals(): HasMany
-    {
-        return $this->hasMany(DesignApproval::class);
-    }
-
-    public function scopeApproved(Builder $query): Builder
-    {
-        return $query->where('status', 'approved');
     }
 }

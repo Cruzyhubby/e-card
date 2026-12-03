@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
   History,
   Image as ImageIcon,
   Library,
-  Link2,
-  Send,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -19,11 +14,12 @@ import { api } from '../../lib/api';
 import { cn } from '../../lib/utils';
 
 const STATUS_META = {
-  draft: { tone: 'slate', label: 'Draft' },
-  pending_approval: { tone: 'amber', label: 'Awaiting approval' },
-  approved: { tone: 'emerald', label: 'Approved' },
-  rejected: { tone: 'rose', label: 'Changes requested' },
-  superseded: { tone: 'slate', label: 'Superseded' },
+  active: { tone: 'emerald', label: 'In use' },
+  approved: { tone: 'emerald', label: 'In use' },
+  draft: { tone: 'slate', label: 'Previous' },
+  pending_approval: { tone: 'slate', label: 'Previous' },
+  rejected: { tone: 'slate', label: 'Previous' },
+  superseded: { tone: 'slate', label: 'Previous' },
 };
 
 function designLabel(design) {
@@ -76,50 +72,12 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
   }, [event.id]);
 
   const latest = overview?.latest;
-  const status = latest?.status ?? null;
-  const statusMeta = status ? STATUS_META[status] : null;
-  const canSubmit = !latest || ['draft', 'rejected'].includes(status);
-  const pendingUrl = overview?.approval_url;
+  const statusMeta = latest ? STATUS_META[latest.status] ?? STATUS_META.superseded : null;
 
   const saveDraftConfig = async () => {
     const saved = await api.events.update(event.id, { ecard_config: design });
     onEventUpdated?.(saved);
     return saved;
-  };
-
-  const submitCurrent = async () => {
-    setBusy(true);
-    try {
-      const saved = await saveDraftConfig();
-      const fresh = await load();
-      const config = saved?.ecard_config ?? design;
-      const candidate = fresh.latest;
-      const reusable =
-        candidate &&
-        ['draft', 'rejected'].includes(candidate.status) &&
-        (!candidate.file_url || candidate.format === 'svg') &&
-        JSON.stringify(candidate.config ?? {}) === JSON.stringify(config);
-
-      const designId = reusable
-        ? candidate.id
-        : (await api.designs.fromConfig(event.id, config)).design.id;
-
-      const result = await api.designs.submit(event.id, designId);
-      await load();
-      toast.success('Design sent for approval', 'Share the approval link with your customer.');
-      if (result.approval_url) {
-        try {
-          await navigator.clipboard.writeText(result.approval_url);
-          toast.info('Approval link copied', 'Send it to the customer to review this design.');
-        } catch {
-          // Clipboard access can be blocked; the link stays visible in the panel.
-        }
-      }
-    } catch (apiError) {
-      toast.error('Could not submit the design', apiError.message);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const importDesign = async (file) => {
@@ -130,17 +88,9 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
       const form = new FormData();
       form.append('file', file);
       form.append('config', JSON.stringify(saved?.ecard_config ?? design));
-      const created = await api.designs.upload(event.id, form);
-      const result = await api.designs.submit(event.id, created.design.id);
+      await api.designs.upload(event.id, form);
       await load();
-      toast.success('Customer design imported', 'Review the preview, then share the approval link.');
-      if (result.approval_url) {
-        try {
-          await navigator.clipboard.writeText(result.approval_url);
-        } catch {
-          // Ignore clipboard restrictions.
-        }
-      }
+      toast.success('Customer design applied', 'Invitations now use this artwork with the live QR and guest details.');
     } catch (apiError) {
       toast.error('Could not import the design', apiError.message);
     } finally {
@@ -153,10 +103,9 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
     setBusy(true);
     try {
       const saved = await saveDraftConfig();
-      const created = await api.designs.fromTemplate(event.id, Number(id), saved?.ecard_config ?? design);
-      await api.designs.submit(event.id, created.design.id);
+      await api.designs.fromTemplate(event.id, Number(id), saved?.ecard_config ?? design);
       await load();
-      toast.success('Template applied', 'Share the approval link with your customer.');
+      toast.success('Template applied', 'Invitations now use this artwork with the live QR and guest details.');
     } catch (apiError) {
       toast.error('Could not use this template', apiError.message);
     } finally {
@@ -195,16 +144,6 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
     }
   };
 
-  const copyLink = async () => {
-    if (!pendingUrl) return;
-    try {
-      await navigator.clipboard.writeText(pendingUrl);
-      toast.success('Approval link copied');
-    } catch {
-      toast.error('Could not copy the link', 'Select the link and copy it manually.');
-    }
-  };
-
   const ownedTemplates = templates.filter((template) => template.owned);
 
   return (
@@ -216,9 +155,9 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
               <History className="h-4 w-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-white">Design approval</h3>
+              <h3 className="text-sm font-bold text-white">E-card artwork</h3>
               <p className="text-[11px] text-slate-500">
-                Invitations stay locked until the latest design is approved by the customer.
+                Upload the finished design and it goes live immediately; the guest name, card label and live QR are added on top.
               </p>
             </div>
           </div>
@@ -235,54 +174,12 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
           )}
         </div>
 
-        {status === 'rejected' && latest?.feedback ? (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2.5 text-[11px] text-rose-200">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <p>
-              <span className="font-semibold">Customer feedback:</span> {latest.feedback}
-            </p>
-          </div>
-        ) : null}
-
-        {status === 'approved' ? (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2.5 text-[11px] text-emerald-200">
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            <p>
-              Approved{latest.approved_by_name ? ` by ${latest.approved_by_name}` : ''} · invitations can be sent.
-            </p>
-          </div>
-        ) : null}
-
-        {pendingUrl ? (
-          <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-300">
-              <Clock className="h-3 w-3" /> Waiting for the customer
-            </p>
-            <div className="mt-2 flex items-center gap-2">
-              <input
-                readOnly
-                value={pendingUrl}
-                className="field flex-1 font-mono text-[10px]"
-                onFocus={(focusEvent) => focusEvent.target.select()}
-              />
-              <button type="button" onClick={copyLink} className="btn-secondary shrink-0" title="Copy approval link">
-                <Link2 className="h-4 w-4" />
-                Copy
-              </button>
-            </div>
-          </div>
-        ) : null}
-
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={submitCurrent} disabled={busy || !canSubmit} className="btn-primary">
-            <Send className="h-4 w-4" />
-            {status === 'rejected' ? 'Resubmit for approval' : 'Submit current design'}
-          </button>
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={busy}
-            className="btn-secondary"
+            className="btn-primary"
           >
             <Upload className="h-4 w-4" />
             Import customer design
@@ -294,15 +191,13 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
             className="hidden"
             onChange={(changeEvent) => importDesign(changeEvent.target.files?.[0])}
           />
-          {!canSubmit && status === 'pending_approval' ? (
-            <span className="text-[10px] text-slate-500">A newer version can be submitted once this one is reviewed.</span>
-          ) : null}
+          <span className="text-[10px] text-slate-500">SVG, PNG or JPG · at least 960×1200 px · max 5 MB</span>
         </div>
 
         {overview?.versions?.length ? (
           <div className="mt-5 space-y-2">
             {overview.versions.map((version) => {
-              const meta = STATUS_META[version.status] ?? STATUS_META.draft;
+              const meta = STATUS_META[version.status] ?? STATUS_META.superseded;
               return (
                 <div
                   key={version.id}
@@ -325,7 +220,7 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
           </div>
         ) : (
           <p className="mt-4 text-[11px] leading-relaxed text-slate-500">
-            No design has been submitted yet. Invitations currently render with the studio design saved below.
+            No artwork uploaded yet. Invitations render with the studio design saved below until you import a customer design.
           </p>
         )}
       </div>

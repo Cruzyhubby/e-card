@@ -66,45 +66,10 @@ class DesignController extends Controller
         $config = $this->validateConfig($config);
 
         DesignService::assertSafe($data['file']);
+        DesignService::assertResolution($data['file']);
         $design = $this->designs->createFromUpload($event, $request->user(), $data['file'], $config);
 
         return response()->json(['design' => $this->designs->payload($design)], 201);
-    }
-
-    public function fromConfig(Request $request, Event $event): JsonResponse
-    {
-        $this->authorize('update', $event);
-
-        $data = $request->validate([
-            'config' => ['required', 'array'],
-        ]);
-
-        $design = $this->designs->createFromConfig(
-            $event,
-            $request->user(),
-            $this->validateConfig($data['config'])
-        );
-
-        return response()->json(['design' => $this->designs->payload($design)], 201);
-    }
-
-    public function submit(Request $request, Event $event, DesignVersion $design): JsonResponse
-    {
-        $this->authorize('update', $event);
-        $this->assertBelongs($event, $design);
-
-        if (! in_array($design->status, ['draft', 'rejected'], true)) {
-            throw ValidationException::withMessages([
-                'design' => ['Only draft or returned designs can be sent for approval.'],
-            ]);
-        }
-
-        $design = $this->designs->submit($design, $request->user());
-
-        return response()->json([
-            'design' => $this->designs->payload($design),
-            'approval_url' => rtrim((string) config('app.url'), '/').'/#/d/'.$design->approval_token,
-        ]);
     }
 
     public function file(DesignVersion $design): Response
@@ -127,13 +92,8 @@ class DesignController extends Controller
         ]);
     }
 
-    private function assertBelongs(Event $event, DesignVersion $design): void
-    {
-        abort_unless((int) $design->event_id === (int) $event->id, 404);
-    }
-
     /**
-     * Design config is promoted to the public e-card on approval, so it must
+     * Design config is promoted to the public e-card on save, so it must
      * pass the same allowlist and type rules as the event form.
      */
     private function validateConfig(?array $config): ?array
