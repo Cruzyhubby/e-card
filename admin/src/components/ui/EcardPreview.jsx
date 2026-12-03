@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { DEFAULT_ECARD, cardTypeMeta } from '../../lib/constants';
 import { cn, formatDate, formatTime, initials } from '../../lib/utils';
 import FauxQr from './FauxQr';
@@ -8,7 +9,7 @@ const QR_ALIGN = {
   'bottom-right': 'right-[7%]',
 };
 
-export default function EcardPreview({ event, guest, config, className }) {
+export default function EcardPreview({ event, guest, config, artworkUrl, className }) {
   const design = { ...DEFAULT_ECARD, ...(event?.ecard_config || {}), ...(config || {}) };
   const title = event?.title || 'Your Event Title';
   const host = event?.host_name || 'The Host';
@@ -21,6 +22,22 @@ export default function EcardPreview({ event, guest, config, className }) {
     : null;
   const cardTypeBelow = design.card_type_position === 'below';
 
+  const [artworkSize, setArtworkSize] = useState(null);
+  const [artworkBroken, setArtworkBroken] = useState(false);
+
+  useEffect(() => {
+    setArtworkSize(null);
+    setArtworkBroken(false);
+  }, [artworkUrl]);
+
+  const showArtwork = Boolean(artworkUrl) && !artworkBroken;
+  const cardWidth = showArtwork && artworkSize ? artworkSize.width : 480;
+  const cardHeight = showArtwork && artworkSize ? artworkSize.height : 680;
+  // The API scales the 480×680 overlay grid into the artwork and centres it.
+  const overlayScale = showArtwork ? Math.min(cardWidth / 480, cardHeight / 680) : 1;
+  const stageWidth = 480 * overlayScale;
+  const stageHeight = 680 * overlayScale;
+
   return (
     <div
       className={cn(
@@ -30,28 +47,58 @@ export default function EcardPreview({ event, guest, config, className }) {
       style={{
         backgroundColor: design.bg_color,
         color: design.text_color,
-        aspectRatio: '480 / 680',
-        containerType: 'inline-size',
+        aspectRatio: `${cardWidth} / ${cardHeight}`,
       }}
     >
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage: `radial-gradient(70% 52% at 88% -4%, ${design.accent_color}33, transparent 62%), radial-gradient(58% 46% at 4% 104%, ${design.accent_color}22, transparent 60%)`,
-        }}
-      />
-      <div
-        className="pointer-events-none absolute inset-[3.4%] rounded-[1.1rem]"
-        style={{ border: `1px solid ${design.accent_color}42` }}
-      />
-      <div
-        className="pointer-events-none absolute -right-[7%] top-[17%] select-none font-serif leading-none"
-        style={{ color: design.text_color, opacity: 0.045, fontSize: '44cqw' }}
-      >
-        {monogram}
-      </div>
+      {showArtwork ? (
+        <img
+          src={artworkUrl}
+          alt={`${event?.title || 'E-card'} artwork`}
+          className="pointer-events-none absolute inset-0 h-full w-full select-none"
+          style={{ objectFit: 'fill' }}
+          onLoad={(loadEvent) => {
+            const image = loadEvent.currentTarget;
+            setArtworkSize({
+              width: image.naturalWidth || 480,
+              height: image.naturalHeight || 680,
+            });
+          }}
+          onError={() => setArtworkBroken(true)}
+        />
+      ) : null}
 
-      <div className="relative flex h-full flex-col px-[9%] pb-[5%] pt-[8%]">
+      <div
+        className="absolute"
+        style={{
+          left: `${(((cardWidth - stageWidth) / 2) / cardWidth) * 100}%`,
+          top: `${(((cardHeight - stageHeight) / 2) / cardHeight) * 100}%`,
+          width: `${(stageWidth / cardWidth) * 100}%`,
+          height: `${(stageHeight / cardHeight) * 100}%`,
+          containerType: 'inline-size',
+        }}
+      >
+        {!showArtwork ? (
+          <>
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage: `radial-gradient(70% 52% at 88% -4%, ${design.accent_color}33, transparent 62%), radial-gradient(58% 46% at 4% 104%, ${design.accent_color}22, transparent 60%)`,
+              }}
+            />
+            <div
+              className="pointer-events-none absolute inset-[3.4%] rounded-[1.1rem]"
+              style={{ border: `1px solid ${design.accent_color}42` }}
+            />
+            <div
+              className="pointer-events-none absolute -right-[7%] top-[17%] select-none font-serif leading-none"
+              style={{ color: design.text_color, opacity: 0.045, fontSize: '44cqw' }}
+            >
+              {monogram}
+            </div>
+          </>
+        ) : null}
+
+        <div className="relative flex h-full flex-col px-[9%] pb-[5%] pt-[8%]">
         <div className="flex flex-col items-center text-center">
           <span
             className="flex items-center justify-center rounded-full border font-serif"
@@ -183,6 +230,7 @@ export default function EcardPreview({ event, guest, config, className }) {
         >
           Scan at the gate
         </p>
+        </div>
       </div>
     </div>
   );

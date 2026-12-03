@@ -62,9 +62,11 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
   const [design, setDesign] = useState(savedConfig);
   const [guestId, setGuestId] = useState(guests[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
+  const [overview, setOverview] = useState(null);
 
   const previewGuest = guests.find((guest) => guest.id === Number(guestId)) || guests[0] || null;
   const dirty = JSON.stringify(design) !== JSON.stringify(savedConfig);
+  const activeArtwork = overview?.latest?.status === 'active' ? overview.latest.file_url : null;
   const hue = hexToHsl(design.bg_color).h;
 
   const update = (field) => (value) => setDesign((current) => ({ ...current, [field]: value }));
@@ -96,7 +98,12 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_430px]">
       <div className="space-y-5">
-        <DesignWorkflowPanel event={event} design={design} onEventUpdated={onSaved} />
+        <DesignWorkflowPanel
+          event={event}
+          design={design}
+          onEventUpdated={onSaved}
+          onOverview={setOverview}
+        />
 
         <div className="panel p-5">
           <div className="flex items-center gap-2">
@@ -278,7 +285,9 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
                 <Eye className="h-3.5 w-3.5 text-accent-300" />
                 Live preview
               </p>
-              <p className="mt-0.5 text-[10px] text-slate-500">480 × 680 e-card · portrait</p>
+              <p className="mt-0.5 text-[10px] text-slate-500">
+                {activeArtwork ? 'Uploaded artwork · live overlay' : '480 × 680 e-card · portrait'}
+              </p>
             </div>
             <span
               className={cn(
@@ -293,7 +302,12 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
             </span>
           </div>
           <div className="mx-auto max-w-[390px]">
-            <EcardPreview event={event} guest={previewGuest} config={design} />
+            <EcardPreview
+              event={event}
+              guest={previewGuest}
+              config={design}
+              artworkUrl={activeArtwork}
+            />
           </div>
           <div className="mt-4 flex items-center gap-2">
             <button type="button" onClick={save} disabled={!dirty || saving} className="btn-primary flex-1">

@@ -28,7 +28,7 @@ function designLabel(design) {
   return 'Studio design';
 }
 
-export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
+export default function DesignWorkflowPanel({ event, design, onEventUpdated, onOverview }) {
   const toast = useToast();
   const [overview, setOverview] = useState(null);
   const [templates, setTemplates] = useState([]);
@@ -40,6 +40,7 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
   const load = async () => {
     const payload = await api.designs.overview(event.id);
     setOverview(payload);
+    onOverview?.(payload);
     return payload;
   };
 
@@ -57,7 +58,10 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated }) {
     (async () => {
       try {
         const payload = await api.designs.overview(event.id);
-        if (active) setOverview(payload);
+        if (active) {
+          setOverview(payload);
+          onOverview?.(payload);
+        }
       } catch (apiError) {
         toast.error('Could not load the design workflow', apiError.message);
       } finally {
