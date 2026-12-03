@@ -1,187 +1,77 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import CameraStage from './CameraStage';
-import Field from './Field';
 import Icon from './Icon';
-import PrimaryButton from './PrimaryButton';
-import ResultCard from './ResultCard';
-import ScanRow from './ScanRow';
-import { Card, GhostButton, PageHead, SectionHead, uiStyles } from './ui';
+import { PageHead, uiStyles } from './ui';
 import { colors, radius, spacing, typography } from '../theme';
 
-export default function ScanTab({
-  event,
-  deviceId,
-  permission,
-  torch,
-  facing,
-  busy,
-  paused,
-  result,
-  scans,
-  mode,
-  onChangeMode,
-  onBarcodeScanned,
-  onToggleTorch,
-  onFlip,
-  onRequestPermission,
-  onOpenSettings,
-  onManualVerify,
-  onDismissResult,
-  onHistory,
-}) {
-  const [code, setCode] = useState('');
+function MethodCard({ icon, title, copy, tag, onPress, highlighted = false }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.methodCard,
+        highlighted && styles.methodCardHighlighted,
+        pressed && styles.methodCardPressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${copy}`}
+    >
+      <View pointerEvents="none" style={styles.decor} />
 
-  const submitManual = () => {
-    const value = code.trim();
-    if (!value || busy) return;
-    setCode('');
-    onManualVerify(value);
-  };
+      <View style={styles.cardTop}>
+        <View style={[styles.iconTile, highlighted && styles.iconTileHighlighted]}>
+          <Icon name={icon} size={25} color={colors.accentText} />
+        </View>
+        <Text style={styles.arrow}>↗</Text>
+      </View>
 
+      <Text style={styles.cardTitle}>{title}</Text>
+      <Text style={styles.cardCopy}>{copy}</Text>
+      <View style={styles.tag}>
+        <Text style={styles.tagText}>{tag}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+export default function ScanTab({ event, deviceId, onCamera, onManual }) {
   return (
     <ScrollView
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
     >
       <PageHead
         kicker={`${event.title || 'Event'} · ${deviceId || 'Gate'}`}
-        title="Scan Tickets"
+        title="Scan tickets"
       />
 
-      <View style={styles.segmented}>
-        <Pressable
-          onPress={() => onChangeMode('camera')}
-          style={({ pressed }) => [
-            styles.segBtn,
-            mode === 'camera' && styles.segBtnActive,
-            pressed && uiStyles.pressed,
-          ]}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: mode === 'camera' }}
-        >
-          <Icon name="scan" size={15} color={mode === 'camera' ? colors.accent : colors.textMuted} />
-          <Text style={[styles.segLabel, mode === 'camera' && styles.segLabelActive]}>Camera</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onChangeMode('manual')}
-          style={({ pressed }) => [
-            styles.segBtn,
-            mode === 'manual' && styles.segBtnActive,
-            pressed && uiStyles.pressed,
-          ]}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: mode === 'manual' }}
-        >
-          <Icon
-            name="keyboard"
-            size={15}
-            color={mode === 'manual' ? colors.accent : colors.textMuted}
-          />
-          <Text style={[styles.segLabel, mode === 'manual' && styles.segLabelActive]}>Manual</Text>
-        </Pressable>
+      <Text style={styles.lead}>Choose how you want to verify and admit a guest.</Text>
+
+      <View style={styles.cards}>
+        <MethodCard
+          icon="qr"
+          title="Camera scan"
+          copy="Scan the guest's QR ticket with your camera for quick verification at the gate."
+          tag="Fast check-in"
+          onPress={onCamera}
+          highlighted
+        />
+        <MethodCard
+          icon="keyboard"
+          title="Manual entry"
+          copy="Type the ticket or card number from the invitation to verify a guest."
+          tag="Ticket number"
+          onPress={onManual}
+        />
       </View>
 
-      {mode === 'camera' ? (
-        <>
-          <CameraStage
-            permission={permission}
-            torch={torch}
-            facing={facing}
-            busy={busy}
-            paused={paused}
-            onBarcodeScanned={onBarcodeScanned}
-            onToggleTorch={onToggleTorch}
-            onFlip={onFlip}
-            onRequestPermission={onRequestPermission}
-            onOpenSettings={onOpenSettings}
-          />
-
-          <View style={styles.btnRow}>
-            <Pressable
-              onPress={() => onChangeMode('manual')}
-              style={({ pressed }) => [styles.secondaryBtn, pressed && uiStyles.pressed]}
-              accessibilityRole="button"
-            >
-              <Icon name="keyboard" size={16} color={colors.text} />
-              <Text style={styles.secondaryLabel}>Manual entry</Text>
-            </Pressable>
-          </View>
-
-          <Text style={styles.hint}>
-            {permission && permission.granted
-              ? 'Hold the guest pass steady inside the frame. Valid, duplicate, and denied passes are recorded instantly.'
-              : 'Allow camera access to scan guest passes, or switch to manual entry.'}
-          </Text>
-        </>
-      ) : (
-        <>
-          <Card style={styles.manualCard}>
-            <Text style={styles.cardTitle}>Verify by ticket number</Text>
-            <Text style={styles.cardCopy}>
-              Type the pass code printed on the invitation. The full /i/ link from an e-card is accepted too.
-            </Text>
-            <View style={styles.manualForm}>
-              <Field
-                label="Ticket number"
-                value={code}
-                onChangeText={setCode}
-                placeholder="e.g. GP-1002"
-                icon="qr"
-                autoCapitalize="characters"
-                autoCorrect={false}
-                autoComplete="off"
-                editable={!busy}
-                returnKeyType="go"
-                onSubmitEditing={submitManual}
-                style={styles.lastField}
-              />
-              <PrimaryButton
-                label="Verify ticket"
-                onPress={submitManual}
-                loading={busy}
-                disabled={busy || !code.trim()}
-                style={styles.verifyButton}
-              />
-            </View>
-          </Card>
-
-          <Text style={styles.hint}>
-            Manual checks use the same server validation as camera scans. Nothing is admitted twice.
-          </Text>
-        </>
-      )}
-
-      <ResultCard result={result} onDismiss={onDismissResult} />
-
-      <View style={styles.sessionSection}>
-        <SectionHead
-          title="This session"
-          right={<GhostButton label="Full history →" onPress={onHistory} />}
-        />
-        <View style={uiStyles.listCard}>
-          {scans.length ? (
-            scans
-              .slice(0, 6)
-              .map((scan, index) => (
-                <ScanRow
-                  key={scan.id}
-                  scan={scan}
-                  last={index === Math.min(scans.length, 6) - 1}
-                />
-              ))
-          ) : (
-            <View style={uiStyles.empty}>
-              <Text style={uiStyles.emptyText}>
-                No scans in this session yet. Point the camera at a guest QR or switch to manual entry.
-              </Text>
-            </View>
-          )}
-        </View>
-        <Text style={styles.footnote}>Newest first · held in memory, cleared when the app closes.</Text>
+      <View style={styles.tip}>
+        <Icon name="info" size={16} color={colors.accent} />
+        <Text style={styles.tipText}>
+          <Text style={styles.tipStrong}>Before admitting a guest, </Text>
+          confirm the name, card type and ticket number on the confirmation sheet.
+        </Text>
       </View>
     </ScrollView>
   );
@@ -193,99 +83,120 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
   },
-  segmented: {
+  lead: {
+    ...typography.body,
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: -4,
+    marginBottom: spacing.lg,
+  },
+  cards: {
+    gap: 14,
+  },
+  methodCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 20,
+    overflow: 'hidden',
+  },
+  methodCardHighlighted: {
+    borderColor: 'rgba(196, 154, 60, 0.45)',
+    backgroundColor: '#101E17',
+  },
+  methodCardPressed: {
+    opacity: 0.85,
+    transform: [{ translateY: 1 }],
+  },
+  decor: {
+    position: 'absolute',
+    top: -58,
+    right: -58,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(196, 154, 60, 0.07)',
+  },
+  cardTop: {
     flexDirection: 'row',
-    padding: 4,
-    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  iconTile: {
+    width: 54,
+    height: 54,
+    borderRadius: 17,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceAlt,
-    gap: 4,
-  },
-  segBtn: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: 9,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
   },
-  segBtnActive: {
-    backgroundColor: colors.surface,
+  iconTileHighlighted: {
+    borderColor: 'rgba(196, 154, 60, 0.4)',
+    backgroundColor: colors.accentSoft,
   },
-  segLabel: {
-    ...typography.small,
-    color: colors.textMuted,
-    fontSize: 12,
+  arrow: {
+    color: colors.accent,
+    fontSize: 22,
+    lineHeight: 26,
     fontWeight: '600',
-  },
-  segLabelActive: {
-    color: colors.text,
-  },
-  manualCard: {
-    marginTop: spacing.lg,
   },
   cardTitle: {
     ...typography.heading,
     color: colors.text,
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
+    marginTop: 16,
   },
   cardCopy: {
     ...typography.small,
     color: colors.textMuted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 4,
+    fontSize: 12.5,
+    lineHeight: 19,
+    marginTop: 6,
+    maxWidth: 280,
   },
-  manualForm: {
-    marginTop: spacing.lg,
-  },
-  lastField: {
-    marginBottom: 0,
-  },
-  verifyButton: {
-    marginTop: spacing.md,
-  },
-  btnRow: {
-    flexDirection: 'row',
-    marginTop: spacing.md,
-    gap: 10,
-  },
-  secondaryBtn: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: radius.md,
+  tag: {
+    alignSelf: 'flex-start',
+    marginTop: 14,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surfaceAlt,
+    borderColor: 'rgba(196, 154, 60, 0.35)',
+    backgroundColor: 'rgba(196, 154, 60, 0.12)',
+  },
+  tagText: {
+    ...typography.micro,
+    color: colors.accentText,
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+  },
+  tip: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: spacing.lg,
+    padding: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
   },
-  secondaryLabel: {
-    ...typography.body,
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  hint: {
+  tipText: {
     ...typography.small,
+    flex: 1,
     color: colors.textMuted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 10,
+    fontSize: 11.5,
+    lineHeight: 17,
   },
-  sessionSection: {
-    marginTop: spacing.xl,
-  },
-  footnote: {
-    ...typography.small,
-    color: colors.textMuted,
-    fontSize: 10,
-    textAlign: 'center',
-    marginTop: spacing.md,
+  tipStrong: {
+    color: colors.textSecondary,
+    fontWeight: '700',
   },
 });

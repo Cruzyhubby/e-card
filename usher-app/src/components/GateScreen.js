@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, BackHandler, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCameraPermissions } from 'expo-camera';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -9,8 +9,10 @@ import CallingTab from './CallingTab';
 import ChangePasswordScreen from './ChangePasswordScreen';
 import HistoryTab from './HistoryTab';
 import HomeTab from './HomeTab';
+import ManualEntryScreen from './ManualEntryScreen';
 import ProfileTab from './ProfileTab';
 import ScanTab from './ScanTab';
+import ScannerScreen from './ScannerScreen';
 import TopBar from './TopBar';
 import { ApiError, createApi } from '../lib/api';
 import { playFeedback } from '../lib/feedback';
@@ -32,7 +34,7 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
   );
   const [permission, requestPermission] = useCameraPermissions();
   const [tab, setTab] = useState('home');
-  const [mode, setMode] = useState('camera');
+  const [stage, setStage] = useState('select');
   const [facing, setFacing] = useState('back');
   const [torch, setTorch] = useState(false);
   const [scans, setScans] = useState([]);
@@ -119,14 +121,15 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
   }, [scans]);
 
   const verifyToken = useCallback(
-    async (rawValue, source = 'camera') => {
+    async (rawValue, source = 'camera', options = {}) => {
       const token = extractQrToken(rawValue);
       if (!token) return;
 
       const now = Date.now();
       if (verifying.current) return;
 
-      if (source === 'camera') {
+      // An explicit "Try again" must never be swallowed by the anti-rescan guards.
+      if (source === 'camera' && !options.force) {
         const lastAt = recentTokens.current.get(token);
         if (lastAt && now - lastAt < DUPLICATE_WINDOW_MS) return;
         if (now < cooldownUntil.current) return;
@@ -183,6 +186,8 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
           message: outcome.message,
           checkedInAt: outcome.checkedInAt,
           token,
+          source,
+          details: outcome.details,
         });
         refreshGate();
       } catch (error) {
@@ -194,6 +199,7 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
             variant: 'expired',
             message: 'Your session has ended. Sign in again to keep scanning.',
             token,
+            source,
           });
           if (expireTimer.current) clearTimeout(expireTimer.current);
           expireTimer.current = setTimeout(() => {
@@ -219,7 +225,7 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
           ...previous,
         ]);
         playFeedback('error');
-        setResult({ variant: 'network', message, token });
+        setResult({ variant: 'network', message, token, source });
       } finally {
         verifying.current = false;
         if (alive.current) setBusy(false);
@@ -250,26 +256,60 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
     });
   }, []);
 
+  const closeResult = useCallback(() => {
+    if (result && result.token && result.source === 'camera') {
+      // Keep the same QR from re-triggering the moment the camera resumes.
+      recentTokens.current.set(result.token, Date.now());
+    }
+    setResult(null);
+  }, [result]);
+
+  const retryResult = useCallback(() => {
+    const token = result && result.token;
+    const source = (result && result.source) || 'camera';
+    setResult(null);
+    if (token) verifyToken(token, source, { force: true });
+  }, [result, verifyToken]);
+
   const changeTab = useCallback((next) => {
     setTorch(false);
+    setStage('select');
+    setResult(null);
     setTab(next);
-  }, []);
-
-  const changeMode = useCallback((next) => {
-    if (next !== 'camera') setTorch(false);
-    setMode(next);
   }, []);
 
   const openManual = useCallback(() => {
     setTorch(false);
-    setMode('manual');
+    setResult(null);
+    setStage('manual');
     setTab('scan');
   }, []);
 
   const openScanner = useCallback(() => {
-    setMode('camera');
+    setResult(null);
+    setStage('camera');
     setTab('scan');
   }, []);
+
+  const exitScanner = useCallback(() => {
+    setTorch(false);
+    setResult(null);
+    setStage('select');
+  }, []);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tab !== 'scan' || (stage === 'select' && !result)) return false;
+      if (result) {
+        closeResult();
+        return true;
+      }
+      setTorch(false);
+      setStage('select');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [tab, stage, result, closeResult]);
 
   if (changingPassword) {
     return (
@@ -281,6 +321,33 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
         onCancel={() => setChangingPassword(false)}
         onSessionExpired={onSessionExpired}
       />
+    );
+  }
+
+  if (tab === 'scan' && stage === 'camera') {
+    return (
+      <View style={styles.scannerRoot}>
+        <ScannerScreen
+          permission={permission}
+          torch={torch}
+          facing={facing}
+          busy={busy}
+          paused={busy || Boolean(result)}
+          result={result}
+          onBarcodeScanned={handleBarcodeScanned}
+          onToggleTorch={() => setTorch((value) => !value)}
+          onFlip={() => {
+            setTorch(false);
+            setFacing((value) => (value === 'back' ? 'front' : 'back'));
+          }}
+          onRequestPermission={requestCamera}
+          onOpenSettings={openSettings}
+          onBack={exitScanner}
+          onDismissResult={closeResult}
+          onScanNext={closeResult}
+          onRetry={retryResult}
+        />
+      </View>
     );
   }
 
@@ -310,30 +377,25 @@ export default function GateScreen({ session, onSignOut, onSessionExpired }) {
         ) : null}
 
         {tab === 'scan' ? (
-          <ScanTab
-            event={session.event}
-            deviceId={session.deviceId}
-            permission={permission}
-            torch={torch}
-            facing={facing}
-            busy={busy}
-            paused={busy}
-            result={result}
-            scans={scans}
-            mode={mode}
-            onChangeMode={changeMode}
-            onBarcodeScanned={handleBarcodeScanned}
-            onToggleTorch={() => setTorch((value) => !value)}
-            onFlip={() => {
-              setTorch(false);
-              setFacing((value) => (value === 'back' ? 'front' : 'back'));
-            }}
-            onRequestPermission={requestCamera}
-            onOpenSettings={openSettings}
-            onManualVerify={(value) => verifyToken(value, 'manual')}
-            onDismissResult={() => setResult(null)}
-            onHistory={() => changeTab('history')}
-          />
+          stage === 'manual' ? (
+            <ManualEntryScreen
+              event={session.event}
+              deviceId={session.deviceId}
+              busy={busy}
+              result={result}
+              onBack={exitScanner}
+              onVerify={(value) => verifyToken(value, 'manual')}
+              onDismissResult={closeResult}
+              onRetry={retryResult}
+            />
+          ) : (
+            <ScanTab
+              event={session.event}
+              deviceId={session.deviceId}
+              onCamera={openScanner}
+              onManual={openManual}
+            />
+          )
         ) : null}
 
         {tab === 'calls' ? (
@@ -365,5 +427,9 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+  },
+  scannerRoot: {
+    flex: 1,
+    backgroundColor: '#020705',
   },
 });

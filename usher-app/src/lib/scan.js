@@ -46,6 +46,12 @@ function defaultMessage(status) {
   return 'Invitation not recognised for this event.';
 }
 
+function clean(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  return text === '' ? null : text;
+}
+
 export function summarizeVerify(payload) {
   const status = normalizeVerifyStatus(payload && payload.status);
   const guest = (payload && payload.guest) || null;
@@ -61,5 +67,18 @@ export function summarizeVerify(payload) {
     ? payload.message.trim()
     : defaultMessage(status);
 
-  return { status, name, table, checkedInAt, message };
+  const details = guest
+    ? {
+        id: guest.id ?? null,
+        phone: clean(guest.phone),
+        email: clean(guest.email),
+        cardType: clean(guest.card_type),
+        attendees: Number(guest.attendees_count) > 0 ? Number(guest.attendees_count) : null,
+        isVip: Boolean(guest.is_vip),
+        seat: clean(guest.seat_number),
+        ticketNumber: clean(guest.ticket_number) || clean(guest.qr_token),
+      }
+    : null;
+
+  return { status, name, table, checkedInAt, message, details };
 }

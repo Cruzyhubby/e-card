@@ -41,7 +41,15 @@
           "backgroundColor": "#08120E"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class com.google.mlkit.** { *; }\n-dontwarn com.google.mlkit.**"
+          }
+        }
+      ]
     ],
     "web": {
       "bundler": "metro"
