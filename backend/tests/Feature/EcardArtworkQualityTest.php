@@ -39,6 +39,9 @@ class EcardArtworkQualityTest extends TestCase
         $this->assertStringNotContainsString('DOUBLE PASS', $svg);
         $this->assertStringNotContainsString('SCAN AT THE GATE', $svg);
         $this->assertStringNotContainsString('<line', $svg);
+        // The QR sits directly on the artwork: no white frame or background.
+        $this->assertStringNotContainsString('fill="#FFFFFF"', $svg);
+        $this->assertStringNotContainsString('fill="#ffffff"', $svg);
     }
 
     public function test_the_studio_design_keeps_the_full_overlay(): void
@@ -52,6 +55,8 @@ class EcardArtworkQualityTest extends TestCase
         $this->assertStringContainsString('TABLE 6 · SEAT 1', $svg);
         $this->assertStringContainsString('DOUBLE PASS', $svg);
         $this->assertStringContainsString('SCAN AT THE GATE', $svg);
+        // The studio design keeps the white QR frame for contrast.
+        $this->assertStringContainsString('fill="#FFFFFF"', $svg);
     }
 
     public function test_an_uploaded_svg_keeps_its_own_canvas_size(): void

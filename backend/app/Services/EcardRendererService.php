@@ -6,9 +6,12 @@ use App\Models\Event;
 use App\Models\Guest;
 use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Encoder\Encoder;
+use BaconQrCode\Renderer\Color\Alpha;
+use BaconQrCode\Renderer\Color\Rgb;
 use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\Fill;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Support\Facades\Log;
@@ -513,8 +516,8 @@ class EcardRendererService
     }
 
     /**
-     * Imported artwork carries only the QR frame; the studio design also shows
-     * the card-type label and the gate caption.
+     * Imported artwork carries only the QR; the studio design also shows the
+     * white frame, the card-type label and the gate caption.
      */
     private function qrBlock(Guest $guest, array $config, string $accent, string $textColor, bool $compact = false): string
     {
@@ -527,7 +530,7 @@ class EcardRendererService
 
         $boxX = (self::WIDTH * $config['qr_x'] / 100) - ($boxWidth / 2);
         $boxY = (self::HEIGHT * $config['qr_y'] / 100) - ($boxHeight / 2);
-        $qrSize = (int) round($boxWidth - ($padding * 2));
+        $qrSize = (int) round($compact ? $boxWidth : $boxWidth - ($padding * 2));
 
         $html = [];
         if (! $compact && $config['card_type_position'] !== 'hidden') {
@@ -545,23 +548,26 @@ class EcardRendererService
                 0.9
             );
         }
-        $html[] = '<defs><filter id="eclat-qr-shadow" x="-40%" y="-40%" width="180%" height="180%">'
-            .'<feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>'
-            .'</filter></defs>';
-        $html[] = sprintf(
-            '<rect x="%s" y="%s" width="%s" height="%s" rx="5.28" fill="#FFFFFF" filter="url(#eclat-qr-shadow)"/>',
-            $this->num($boxX),
-            $this->num($boxY),
-            $this->num($boxWidth),
-            $this->num($boxHeight)
-        );
+        if (! $compact) {
+            $html[] = '<defs><filter id="eclat-qr-shadow" x="-40%" y="-40%" width="180%" height="180%">'
+                .'<feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>'
+                .'</filter></defs>';
+            $html[] = sprintf(
+                '<rect x="%s" y="%s" width="%s" height="%s" rx="5.28" fill="#FFFFFF" filter="url(#eclat-qr-shadow)"/>',
+                $this->num($boxX),
+                $this->num($boxY),
+                $this->num($boxWidth),
+                $this->num($boxHeight)
+            );
+        }
         $html[] = $this->qrSvg(
             rtrim((string) config('app.url'), '/').'/i/'.$guest->qr_token,
             $qrSize,
-            (int) round($boxX + $padding),
-            (int) round($boxY + $padding),
+            (int) round($compact ? $boxX : $boxX + $padding),
+            (int) round($compact ? $boxY : $boxY + $padding),
             $accent,
-            $textColor
+            $textColor,
+            transparentBackground: $compact
         );
         if (! $compact) {
             $html[] = $this->text(
@@ -592,11 +598,14 @@ class EcardRendererService
         return $label.' pass';
     }
 
-    private function qrSvg(string $content, int $size, int $x, int $y, string $accent, string $textColor): string
+    private function qrSvg(string $content, int $size, int $x, int $y, string $accent, string $textColor, bool $transparentBackground = false): string
     {
         try {
+            $fill = $transparentBackground
+                ? Fill::uniformColor(new Alpha(0, new Rgb(255, 255, 255)), new Rgb(0, 0, 0))
+                : Fill::default();
             $renderer = new ImageRenderer(
-                new RendererStyle($size, 4),
+                new RendererStyle($size, 4, null, null, $fill),
                 new SvgImageBackEnd
             );
 

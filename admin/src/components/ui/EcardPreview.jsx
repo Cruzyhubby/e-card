@@ -226,11 +226,17 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
               {cardTypeLabel}
             </p>
           ) : null}
-          <div className="rounded-[1.1cqw] bg-white p-[1.5cqw] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.8)]">
+          <div
+            className={cn(
+              showArtwork
+                ? ''
+                : 'rounded-[1.1cqw] bg-white p-[1.5cqw] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.8)]',
+            )}
+          >
             <FauxQr
               seed={guest?.qr_token || 'fahari-preview'}
               fg="#0A1712"
-              bg="#FFFFFF"
+              bg={showArtwork ? 'none' : '#FFFFFF'}
               className="h-auto w-full"
               size={160}
             />
