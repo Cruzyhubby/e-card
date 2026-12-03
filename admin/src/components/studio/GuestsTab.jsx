@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  ClipboardCopy,
   Crown,
   Download,
   Pencil,
@@ -179,6 +180,16 @@ export default function GuestsTab({ event, guests, tables = null, onChanged }) {
     }
   };
 
+  const copyTicket = async (guest) => {
+    if (!guest.ticket_number) return;
+    try {
+      await navigator.clipboard.writeText(guest.ticket_number);
+      toast.success('Ticket number copied', `${guest.name} · ${guest.ticket_number}`);
+    } catch (error) {
+      toast.error('Could not copy the ticket number', 'Your browser blocked clipboard access.');
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -301,6 +312,9 @@ export default function GuestsTab({ event, guests, tables = null, onChanged }) {
                               <p className="truncate text-[10px] text-slate-500">
                                 {guest.email || guest.phone || 'No contact provided'}
                               </p>
+                              <p className="mt-0.5 font-mono text-[10px] tracking-[0.12em] text-accent-200/80">
+                                {guest.ticket_number || '—'}
+                              </p>
                             </div>
                           </div>
                         </td>
@@ -344,6 +358,15 @@ export default function GuestsTab({ event, guests, tables = null, onChanged }) {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => copyTicket(guest)}
+                              className="icon-btn h-8 w-8"
+                              title="Copy ticket number"
+                              aria-label={`Copy ticket number for ${guest.name}`}
+                            >
+                              <ClipboardCopy className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => sendInvitation(guest)}
@@ -408,6 +431,9 @@ export default function GuestsTab({ event, guests, tables = null, onChanged }) {
                             {guest.is_vip ? <Crown className="h-3 w-3 text-gold" /> : null}
                           </p>
                           <p className="truncate text-[10px] text-slate-500">{guest.phone || guest.email || 'No contact'}</p>
+                          <p className="mt-0.5 font-mono text-[10px] tracking-[0.12em] text-accent-200/80">
+                            {guest.ticket_number || '—'}
+                          </p>
                         </div>
                       </div>
                       <Badge tone={meta.tone} dot>
@@ -428,6 +454,14 @@ export default function GuestsTab({ event, guests, tables = null, onChanged }) {
                         {guest.checked_in_at ? ` · In ${formatDateTime(guest.checked_in_at)}` : ''}
                       </p>
                       <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => copyTicket(guest)}
+                          className="icon-btn h-8 w-8"
+                          aria-label={`Copy ticket number for ${guest.name}`}
+                        >
+                          <ClipboardCopy className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => sendInvitation(guest)}

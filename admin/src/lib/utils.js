@@ -100,6 +100,7 @@ export const fillTemplate = (template, guest, event, extra = {}) => {
     .replaceAll('{guest_name}', guest?.name ?? 'Guest')
     .replaceAll('{table_number}', String(table))
     .replaceAll('{event_title}', event?.title ?? 'our event')
+    .replaceAll('{ticket_number}', guest?.ticket_number || '{ticket_number}')
     .replaceAll('{qr_link}', guest ? link : `${window.location.origin}/#/i/{token}`);
 };
 

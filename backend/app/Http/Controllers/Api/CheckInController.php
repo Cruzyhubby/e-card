@@ -42,6 +42,19 @@ class CheckInController extends Controller
                 ->first();
 
             if ($guest === null) {
+                // The short ticket number printed in the invitation is an
+                // alternative gate credential to the QR link.
+                $ticketCode = Guest::normalizeTicketCode($token);
+
+                if ($ticketCode !== null) {
+                    $guest = Guest::query()
+                        ->where('ticket_code', $ticketCode)
+                        ->lockForUpdate()
+                        ->first();
+                }
+            }
+
+            if ($guest === null) {
                 $this->writeLog(null, null, $user?->id, $deviceId, $token, 'denied', $ipAddress, $scopedEventId, $operator);
 
                 return [

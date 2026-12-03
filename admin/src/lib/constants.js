@@ -218,15 +218,16 @@ export const MESSAGE_PLACEHOLDERS = [
   { token: '{guest_name}', label: 'Guest name' },
   { token: '{table_number}', label: 'Table number' },
   { token: '{event_title}', label: 'Event title' },
+  { token: '{ticket_number}', label: 'Ticket number' },
   { token: '{qr_link}', label: 'QR invitation link' },
 ];
 
 export const DEFAULT_MESSAGES = {
   whatsapp:
-    "Hello {guest_name},\n\nYou are warmly invited to {event_title}.\n\nYour seat is reserved at Table {table_number}. Please present your QR pass at the gate.\n\nView your e-card and QR pass: {qr_link}",
-  sms: 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. View your e-card and QR pass: {qr_link}',
+    "Hello {guest_name},\n\nYou are warmly invited to {event_title}.\n\nYour seat is reserved at Table {table_number}. Your ticket no. is {ticket_number}.\n\nPlease present your QR pass at the gate: {qr_link}",
+  sms: 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. Ticket no: {ticket_number}. E-card: {qr_link}',
   email:
-    "Dear {guest_name},\n\nIt would be our honour to have you at {event_title}.\n\nYour seat is reserved at Table {table_number}. Kindly present the QR pass attached to this invitation at the entrance.\n\nView your e-card: {qr_link}\n\nWarm regards,\nThe Host",
+    "Dear {guest_name},\n\nIt would be our honour to have you at {event_title}.\n\nYour seat is reserved at Table {table_number} and your ticket no. is {ticket_number}. Kindly present the QR pass attached to this invitation at the entrance.\n\nView your e-card: {qr_link}\n\nWarm regards,\nThe Host",
 };
 
 export const EMAIL_SUBJECT = 'Your invitation to {event_title}';

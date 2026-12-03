@@ -36,6 +36,7 @@ class GuestResource extends JsonResource
             'notes' => $this->notes,
             'status' => $this->status,
             'qr_token' => $this->qr_token,
+            'ticket_number' => $this->ticket_number,
             'invitation_url' => $this->invitation_url,
             'checked_in_at' => $this->checked_in_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

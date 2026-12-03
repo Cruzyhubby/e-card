@@ -124,9 +124,9 @@ return [
     'messaging_driver' => env('ECLAT_MESSAGING_DRIVER', 'log'),
 
     'message_templates' => [
-        'whatsapp' => 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. View your personal e-card and QR pass: {qr_link}',
-        'sms' => 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. E-card: {qr_link}',
-        'email' => "Hi {guest_name}, you're invited to {event_title}. Your table is {table_number}. Here is your personal e-card with your QR entry pass: {qr_link}",
+        'whatsapp' => 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. Ticket no: {ticket_number}. View your personal e-card and QR pass: {qr_link}',
+        'sms' => 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. Ticket no: {ticket_number}. E-card: {qr_link}',
+        'email' => "Hi {guest_name}, you're invited to {event_title}. Your table is {table_number}. Your ticket number is {ticket_number}. Here is your personal e-card with your QR entry pass: {qr_link}",
     ],
 
     // One SMS credit is limited to 160 characters; longer messages are split.

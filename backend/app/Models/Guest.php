@@ -11,6 +11,11 @@ use Illuminate\Support\Str;
 
 class Guest extends Model
 {
+    // 32 unambiguous characters (no I, L, O, U) so a guest can read the code aloud.
+    public const TICKET_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+    public const TICKET_LENGTH = 8;
+
     protected $fillable = [
         'event_id',
         'name',
@@ -27,11 +32,13 @@ class Guest extends Model
         'notes',
         'status',
         'qr_token',
+        'ticket_code',
         'checked_in_at',
     ];
 
     protected $appends = [
         'invitation_url',
+        'ticket_number',
     ];
 
     protected $attributes = [
@@ -60,6 +67,10 @@ class Guest extends Model
             if (blank($guest->qr_token)) {
                 $guest->qr_token = (string) Str::uuid();
             }
+
+            if (blank($guest->ticket_code)) {
+                $guest->ticket_code = static::generateTicketCode();
+            }
         });
 
         static::saving(function (Guest $guest): void {
@@ -85,6 +96,46 @@ class Guest extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    public static function generateTicketCode(): string
+    {
+        do {
+            $code = '';
+
+            for ($i = 0; $i < self::TICKET_LENGTH; $i++) {
+                $code .= self::TICKET_ALPHABET[random_int(0, strlen(self::TICKET_ALPHABET) - 1)];
+            }
+        } while (static::query()->where('ticket_code', $code)->exists());
+
+        return $code;
+    }
+
+    public static function normalizeTicketCode(?string $raw): ?string
+    {
+        $code = strtoupper(preg_replace('/[^0-9A-Z]/i', '', (string) $raw) ?? '');
+
+        // Human read-back fixes: O → 0, I/L → 1 (the alphabet excludes I, L, O, U).
+        $code = strtr($code, ['O' => '0', 'I' => '1', 'L' => '1']);
+
+        if (strlen($code) !== self::TICKET_LENGTH) {
+            return null;
+        }
+
+        if (strspn($code, self::TICKET_ALPHABET) !== self::TICKET_LENGTH) {
+            return null;
+        }
+
+        return $code;
+    }
+
+    public function getTicketNumberAttribute(): string
+    {
+        $code = (string) $this->ticket_code;
+
+        return strlen($code) === self::TICKET_LENGTH
+            ? substr($code, 0, 4).'-'.substr($code, 4)
+            : $code;
     }
 
     public function checkInLogs(): HasMany

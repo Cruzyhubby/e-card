@@ -58,6 +58,10 @@
                         <td style="color:#6B6358;">Table</td>
                         <td align="right" style="font-weight:bold;">{{ $guest->table_number ?? 'To be assigned' }}</td>
                     </tr>
+                    <tr>
+                        <td style="color:#6B6358;">Ticket no.</td>
+                        <td align="right" style="font-weight:bold;font-family:'Courier New',monospace;letter-spacing:1.5px;">{{ $guest->ticket_number }}</td>
+                    </tr>
                 </table>
                 <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#6B6358;">
                     Keep this e-mail for your personalised QR entry pass, or open

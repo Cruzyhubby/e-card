@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Event;
 use App\Models\Guest;
+use BaconQrCode\Common\ErrorCorrectionLevel;
+use BaconQrCode\Encoder\Encoder;
 use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -114,7 +116,8 @@ class EcardRendererService
      */
     public function qrPng(string $content, int $size = 720): string
     {
-        return (new Writer(new GDLibRenderer($size, 2)))->writeString($content);
+        return (new Writer(new GDLibRenderer($size, 4)))
+            ->writeString($content, Encoder::DEFAULT_BYTE_MODE_ENCODING, ErrorCorrectionLevel::M());
     }
 
     /**
@@ -484,11 +487,12 @@ class EcardRendererService
     {
         try {
             $renderer = new ImageRenderer(
-                new RendererStyle($size, 1),
+                new RendererStyle($size, 4),
                 new SvgImageBackEnd
             );
 
-            $qr = (new Writer($renderer))->writeString($content);
+            $qr = (new Writer($renderer))
+                ->writeString($content, Encoder::DEFAULT_BYTE_MODE_ENCODING, ErrorCorrectionLevel::M());
             $qr = preg_replace('/^<\?xml[^>]*\?>\s*/', '', $qr) ?? $qr;
             $qr = preg_replace('/<!DOCTYPE[^>]*>\s*/', '', $qr) ?? $qr;
             $qr = preg_replace('/<svg\b/', sprintf('<svg x="%d" y="%d"', $x, $y), $qr, 1) ?? $qr;
@@ -496,7 +500,8 @@ class EcardRendererService
             return $qr;
         } catch (Throwable $exception) {
             Log::warning('E-card QR generation failed.', [
-                'guest_token' => $content,
+                // Never log the raw token: it is the guest's gate credential.
+                'qr_hash' => substr(hash('sha256', $content), 0, 12),
                 'error' => $exception->getMessage(),
             ]);
 

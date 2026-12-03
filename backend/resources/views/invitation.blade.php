@@ -268,6 +268,10 @@
                         <dt>Table</dt>
                         <dd>{{ $guest->table_number ?? 'To be assigned' }}{{ $guest->seat_number ? ' · Seat '.$guest->seat_number : '' }}</dd>
                     </div>
+                    <div>
+                        <dt>Ticket no.</dt>
+                        <dd style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.12em;">{{ $guest->ticket_number }}</dd>
+                    </div>
                 </dl>
 
                 <span class="badge">

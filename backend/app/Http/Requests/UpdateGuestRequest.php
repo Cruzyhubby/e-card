@@ -37,6 +37,7 @@ class UpdateGuestRequest extends FormRequest
             'status' => ['sometimes', 'string', 'in:'.implode(',', config('eclat.guest_statuses'))],
             'event_id' => ['prohibited'],
             'qr_token' => ['prohibited'],
+            'ticket_code' => ['prohibited'],
         ];
     }
 }

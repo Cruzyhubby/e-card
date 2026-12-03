@@ -3,8 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CalendarDays,
+  Check,
   CheckCircle2,
   Clock3,
+  Copy,
   Download,
   MapPin,
   QrCode,
@@ -25,6 +27,7 @@ export default function PublicInvitationPage() {
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -84,6 +87,18 @@ export default function PublicInvitationPage() {
       setDownloadError(downloadFailure.message || 'The PNG download failed.');
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const copyTicketNumber = async () => {
+    const value = invitation?.guest?.ticket_number;
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch (clipboardError) {
+      // Clipboard access can be blocked; the number stays readable on the card.
     }
   };
 
@@ -212,6 +227,25 @@ export default function PublicInvitationPage() {
                   </div>
                 </div>
               </dl>
+
+              {guest.ticket_number ? (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2.5">
+                  <div>
+                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-600">Ticket number</p>
+                    <p className="mt-0.5 font-mono text-sm font-semibold tracking-[0.18em] text-accent-200">
+                      {guest.ticket_number}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={copyTicketNumber}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-slate-300 transition hover:border-white/20 hover:text-white"
+                  >
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              ) : null}
 
               {isCheckedIn ? (
                 <div className="mt-4 flex items-center gap-2 rounded-xl border border-sky-400/20 bg-sky-500/[0.07] px-3 py-2.5 text-[11px] text-sky-200">

@@ -152,6 +152,7 @@ class MessagingService
             '{guest_name}' => $guest->name,
             '{table_number}' => $tableNumber,
             '{event_title}' => $event->title,
+            '{ticket_number}' => $guest->ticket_number,
             '{qr_link}' => rtrim((string) config('app.url'), '/').'/i/'.$guest->qr_token,
         ]);
     }
