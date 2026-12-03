@@ -93,6 +93,7 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
           </>
         ) : null}
 
+        {!showArtwork ? (
         <div className="relative flex h-full flex-col px-[9%] pb-[5%] pt-[8%]">
         <div className="flex flex-col items-center text-center">
           <span
@@ -165,6 +166,7 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
         </div>
         <div className="flex-1" />
       </div>
+        ) : null}
 
       <div
         className="absolute z-10 px-[2%] text-center"
@@ -181,11 +183,13 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
         >
           {guestName}
         </p>
-        <span
-          className="mx-auto mt-[1.3cqw] block h-px w-[11%]"
-          style={{ backgroundColor: design.accent_color }}
-        />
-        {guest?.table_number ? (
+        {!showArtwork ? (
+          <span
+            className="mx-auto mt-[1.3cqw] block h-px w-[11%]"
+            style={{ backgroundColor: design.accent_color }}
+          />
+        ) : null}
+        {!showArtwork && guest?.table_number ? (
           <p
             className="mt-[1.3cqw] font-semibold uppercase"
             style={{ color: design.accent_color, fontSize: '1.9cqw', letterSpacing: '0.3em' }}
@@ -206,7 +210,7 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
         }}
       >
         <div className="relative w-full">
-          {cardTypeLabel ? (
+          {!showArtwork && cardTypeLabel ? (
             <p
               className="absolute inset-x-0 text-center font-semibold uppercase"
               style={{
@@ -231,12 +235,14 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
               size={160}
             />
           </div>
-          <p
-            className="absolute inset-x-0 top-full mt-[1.3cqw] text-center font-semibold uppercase"
-            style={{ color: design.text_color, opacity: 0.5, fontSize: '1.5cqw', letterSpacing: '0.26em' }}
-          >
-            Scan at the gate
-          </p>
+          {!showArtwork ? (
+            <p
+              className="absolute inset-x-0 top-full mt-[1.3cqw] text-center font-semibold uppercase"
+              style={{ color: design.text_color, opacity: 0.5, fontSize: '1.5cqw', letterSpacing: '0.26em' }}
+            >
+              Scan at the gate
+            </p>
+          ) : null}
         </div>
       </div>
       </div>

@@ -342,8 +342,8 @@ class EcardRendererService
                 $this->num($offsetY),
                 $this->num($scale)
             ),
-            $this->guestBlock($guest, $config, $config['text_color'], $config['accent_color']),
-            $this->qrBlock($guest, $config, $config['accent_color'], $config['text_color']),
+            $this->guestBlock($guest, $config, $config['text_color'], $config['accent_color'], compact: true),
+            $this->qrBlock($guest, $config, $config['accent_color'], $config['text_color'], compact: true),
             '</g>',
             '</svg>',
         ]);
@@ -458,11 +458,15 @@ class EcardRendererService
         return $styles = $faces === '' ? '' : '<style>'.$faces.'</style>';
     }
 
-    private function guestBlock(Guest $guest, array $config, string $textColor, string $accent): string
+    /**
+     * Imported artwork carries only the guest name; the studio design also
+     * shows the accent underline and seating.
+     */
+    private function guestBlock(Guest $guest, array $config, string $textColor, string $accent, bool $compact = false): string
     {
         $lines = $this->headline($guest->name, 34, 2);
         $lineHeight = 28.0;
-        $hasTable = $guest->table_number !== null;
+        $hasTable = ! $compact && $guest->table_number !== null;
         $nameHeight = count($lines) * $lineHeight;
         $blockHeight = $nameHeight + 7.24 + ($hasTable ? 19.92 : 0);
         $centerX = self::WIDTH * $config['name_x'] / 100;
@@ -485,6 +489,10 @@ class EcardRendererService
             );
         }
 
+        if ($compact) {
+            return implode('', $html);
+        }
+
         $underlineY = $top + $nameHeight + 6.24;
         $html[] = sprintf(
             '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s"/>',
@@ -504,7 +512,11 @@ class EcardRendererService
         return implode('', $html);
     }
 
-    private function qrBlock(Guest $guest, array $config, string $accent, string $textColor): string
+    /**
+     * Imported artwork carries only the QR frame; the studio design also shows
+     * the card-type label and the gate caption.
+     */
+    private function qrBlock(Guest $guest, array $config, string $accent, string $textColor, bool $compact = false): string
     {
         $widthPercent = max(16.0, min(34.0, $config['qr_size'] / self::WIDTH * 100));
         $boxWidth = $widthPercent / 100 * self::WIDTH;
@@ -518,7 +530,7 @@ class EcardRendererService
         $qrSize = (int) round($boxWidth - ($padding * 2));
 
         $html = [];
-        if ($config['card_type_position'] !== 'hidden') {
+        if (! $compact && $config['card_type_position'] !== 'hidden') {
             $html[] = $this->text(
                 $boxX + ($boxWidth / 2),
                 $config['card_type_position'] === 'below'
@@ -551,17 +563,19 @@ class EcardRendererService
             $accent,
             $textColor
         );
-        $html[] = $this->text(
-            $boxX + ($boxWidth / 2),
-            $boxY + $boxHeight + $labelGap + 7.9,
-            'SCAN AT THE GATE',
-            $textColor,
-            7.2,
-            '600',
-            'middle',
-            1.87,
-            0.5
-        );
+        if (! $compact) {
+            $html[] = $this->text(
+                $boxX + ($boxWidth / 2),
+                $boxY + $boxHeight + $labelGap + 7.9,
+                'SCAN AT THE GATE',
+                $textColor,
+                7.2,
+                '600',
+                'middle',
+                1.87,
+                0.5
+            );
+        }
 
         return implode('', $html);
     }

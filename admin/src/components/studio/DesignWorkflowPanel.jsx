@@ -161,7 +161,7 @@ export default function DesignWorkflowPanel({ event, design, onEventUpdated, onO
             <div>
               <h3 className="text-sm font-bold text-white">E-card artwork</h3>
               <p className="text-[11px] text-slate-500">
-                Upload the finished design and it goes live immediately; the guest name, card label and live QR are added on top.
+                Upload the finished design and it goes live immediately; only the guest name and live QR are added on top.
               </p>
             </div>
           </div>

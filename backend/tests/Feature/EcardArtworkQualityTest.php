@@ -34,6 +34,24 @@ class EcardArtworkQualityTest extends TestCase
         $this->assertStringContainsString('translate(0 0) scale(2)', $svg);
         $this->assertStringContainsString('Chiamaka Balogun', $svg);
         $this->assertStringContainsString('<svg', $svg);
+        // Imported artwork carries only the guest name and the QR block.
+        $this->assertStringNotContainsString('TABLE 6', $svg);
+        $this->assertStringNotContainsString('DOUBLE PASS', $svg);
+        $this->assertStringNotContainsString('SCAN AT THE GATE', $svg);
+        $this->assertStringNotContainsString('<line', $svg);
+    }
+
+    public function test_the_studio_design_keeps_the_full_overlay(): void
+    {
+        $event = $this->event($this->organizer());
+        $guest = $this->guest($event);
+
+        $svg = app(EcardRendererService::class)->render($guest, $event);
+
+        $this->assertStringContainsString('Chiamaka Balogun', $svg);
+        $this->assertStringContainsString('TABLE 6 · SEAT 1', $svg);
+        $this->assertStringContainsString('DOUBLE PASS', $svg);
+        $this->assertStringContainsString('SCAN AT THE GATE', $svg);
     }
 
     public function test_an_uploaded_svg_keeps_its_own_canvas_size(): void

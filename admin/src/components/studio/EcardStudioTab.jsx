@@ -276,7 +276,9 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
                 ))}
               </div>
               <p className="mt-1.5 text-[10px] text-slate-500">
-                Shows the guest&apos;s type (Single, Double, Group, VIP). Defaults to above the QR.
+                {activeArtwork
+                  ? 'Only applies to studio designs; imported artwork shows just the guest name and QR.'
+                  : "Shows the guest's type (Single, Double, Group, VIP). Defaults to above the QR."}
               </p>
             </div>
           </div>
