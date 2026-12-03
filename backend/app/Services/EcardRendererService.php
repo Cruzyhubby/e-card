@@ -58,7 +58,7 @@ class EcardRendererService
     ];
 
     /**
-     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_y: int, qr_position: string, qr_size: int, card_type_position: string}
+     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_color: string, name_x: int, name_y: int, qr_x: int, qr_y: int, qr_size: int, card_type_position: string}
      */
     public static function defaultConfig(?string $accentColor = null): array
     {
@@ -67,8 +67,11 @@ class EcardRendererService
             'bg_color' => self::TEMPLATE_PALETTES['noir']['bg_color'],
             'accent_color' => self::sanitizeHex($accentColor) ?? self::TEMPLATE_PALETTES['noir']['accent_color'],
             'text_color' => self::TEMPLATE_PALETTES['noir']['text_color'],
+            'name_color' => self::TEMPLATE_PALETTES['noir']['text_color'],
+            'name_x' => 50,
             'name_y' => 58,
-            'qr_position' => 'bottom-center',
+            'qr_x' => 50,
+            'qr_y' => 82,
             'qr_size' => 132,
             'card_type_position' => 'above',
         ];
@@ -77,7 +80,7 @@ class EcardRendererService
     /**
      * Resolve a safe, complete e-card configuration for an event.
      *
-     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_y: int, qr_position: string, qr_size: int, card_type_position: string}
+     * @return array{template: string, bg_color: string, accent_color: string, text_color: string, name_color: string, name_x: int, name_y: int, qr_x: int, qr_y: int, qr_size: int, card_type_position: string}
      */
     public function configFor(Event $event): array
     {
@@ -88,14 +91,33 @@ class EcardRendererService
             : 'noir';
 
         $palette = self::TEMPLATE_PALETTES[$template];
-
-        $qrPosition = in_array($config['qr_position'] ?? null, config('eclat.ecard.qr_positions'), true)
-            ? (string) $config['qr_position']
-            : 'bottom-center';
+        $textColor = self::sanitizeHex($config['text_color'] ?? null) ?? $palette['text_color'];
 
         $cardTypePosition = in_array($config['card_type_position'] ?? null, config('eclat.ecard.card_type_positions'), true)
             ? (string) $config['card_type_position']
             : 'above';
+
+        $qrSize = max(88, min(180, (int) ($config['qr_size'] ?? 132)));
+
+        // Older configs stored a bottom preset; translate it to centred
+        // coordinates so the free X/Y positioning renders the same spot.
+        if (is_numeric($config['qr_x'] ?? null)) {
+            $qrX = (float) $config['qr_x'];
+        } else {
+            $legacyPosition = in_array($config['qr_position'] ?? null, config('eclat.ecard.qr_positions'), true)
+                ? (string) $config['qr_position']
+                : 'bottom-center';
+
+            $qrX = match ($legacyPosition) {
+                'bottom-left' => (self::WIDTH * 0.07) + ($qrSize / 2),
+                'bottom-right' => (self::WIDTH * 0.93) - ($qrSize / 2),
+                default => self::WIDTH / 2,
+            } / self::WIDTH * 100;
+        }
+
+        $qrY = is_numeric($config['qr_y'] ?? null)
+            ? (float) $config['qr_y']
+            : ((self::HEIGHT * 0.945) - 17.04 - ($qrSize / 2)) / self::HEIGHT * 100;
 
         return [
             'template' => $template,
@@ -103,10 +125,13 @@ class EcardRendererService
             'accent_color' => self::sanitizeHex($config['accent_color'] ?? null)
                 ?? self::sanitizeHex($event->accent_color)
                 ?? $palette['accent_color'],
-            'text_color' => self::sanitizeHex($config['text_color'] ?? null) ?? $palette['text_color'],
+            'text_color' => $textColor,
+            'name_color' => self::sanitizeHex($config['name_color'] ?? null) ?? $textColor,
+            'name_x' => max(10, min(90, (int) round($config['name_x'] ?? 50))),
             'name_y' => max(20, min(80, (int) ($config['name_y'] ?? 58))),
-            'qr_position' => $qrPosition,
-            'qr_size' => max(88, min(180, (int) ($config['qr_size'] ?? 132))),
+            'qr_x' => max(10, min(90, (int) round($qrX))),
+            'qr_y' => max(20, min(92, (int) round($qrY))),
+            'qr_size' => $qrSize,
             'card_type_position' => $cardTypePosition,
         ];
     }
@@ -440,15 +465,17 @@ class EcardRendererService
         $hasTable = $guest->table_number !== null;
         $nameHeight = count($lines) * $lineHeight;
         $blockHeight = $nameHeight + 7.24 + ($hasTable ? 19.92 : 0);
+        $centerX = self::WIDTH * $config['name_x'] / 100;
         $top = (self::HEIGHT * $config['name_y'] / 100) - ($blockHeight / 2);
+        $nameColor = $config['name_color'] ?? $textColor;
 
         $html = [];
         foreach ($lines as $index => $line) {
             $html[] = $this->text(
-                240,
+                $centerX,
                 $top + ($index * $lineHeight) + 23,
                 $line,
-                $textColor,
+                $nameColor,
                 25.92,
                 '400',
                 'middle',
@@ -460,8 +487,10 @@ class EcardRendererService
 
         $underlineY = $top + $nameHeight + 6.24;
         $html[] = sprintf(
-            '<line x1="218.4" y1="%s" x2="261.6" y2="%s" stroke="%s"/>',
+            '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s"/>',
+            $this->num($centerX - 21.6),
             $this->num($underlineY),
+            $this->num($centerX + 21.6),
             $this->num($underlineY),
             $accent
         );
@@ -469,7 +498,7 @@ class EcardRendererService
         if ($hasTable) {
             $label = 'TABLE '.$guest->table_number
                 .($guest->seat_number !== null ? ' · SEAT '.$guest->seat_number : '');
-            $html[] = $this->text(240, $underlineY + 17.6, $label, $accent, 9.12, '600', 'middle', 2.74);
+            $html[] = $this->text($centerX, $underlineY + 17.6, $label, $accent, 9.12, '600', 'middle', 2.74);
         }
 
         return implode('', $html);
@@ -483,16 +512,9 @@ class EcardRendererService
         // The studio's white frame is square: width includes the 1.5cqw padding (border-box).
         $boxHeight = $boxWidth;
         $labelGap = 6.24;
-        $labelHeight = 10.8;
-        // The studio anchors the whole QR + caption group 5.5% above the card bottom.
-        $blockBottom = self::HEIGHT * 0.945;
 
-        $boxX = match ($config['qr_position']) {
-            'bottom-left' => self::WIDTH * 0.07,
-            'bottom-right' => self::WIDTH * 0.93 - $boxWidth,
-            default => (self::WIDTH - $boxWidth) / 2,
-        };
-        $boxY = $blockBottom - $labelHeight - $labelGap - $boxHeight;
+        $boxX = (self::WIDTH * $config['qr_x'] / 100) - ($boxWidth / 2);
+        $boxY = (self::HEIGHT * $config['qr_y'] / 100) - ($boxHeight / 2);
         $qrSize = (int) round($boxWidth - ($padding * 2));
 
         $html = [];

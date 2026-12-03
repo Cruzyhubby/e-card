@@ -3,12 +3,6 @@ import { DEFAULT_ECARD, cardTypeMeta } from '../../lib/constants';
 import { cn, formatDate, formatTime, initials } from '../../lib/utils';
 import FauxQr from './FauxQr';
 
-const QR_ALIGN = {
-  'bottom-left': 'left-[7%]',
-  'bottom-center': 'left-1/2 -translate-x-1/2',
-  'bottom-right': 'right-[7%]',
-};
-
 export default function EcardPreview({ event, guest, config, artworkUrl, className }) {
   const design = { ...DEFAULT_ECARD, ...(event?.ecard_config || {}), ...(config || {}) };
   const title = event?.title || 'Your Event Title';
@@ -21,6 +15,7 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
     ? `${cardTypeMeta(guest.card_type).shortLabel} pass`
     : null;
   const cardTypeBelow = design.card_type_position === 'below';
+  const nameColor = config?.name_color ?? event?.ecard_config?.name_color ?? design.text_color;
 
   const [artworkSize, setArtworkSize] = useState(null);
   const [artworkBroken, setArtworkBroken] = useState(false);
@@ -172,10 +167,18 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
       </div>
 
       <div
-        className="absolute inset-x-0 z-10 px-[10%] text-center"
-        style={{ top: `${design.name_y}%`, transform: 'translateY(-50%)' }}
+        className="absolute z-10 px-[2%] text-center"
+        style={{
+          left: `${design.name_x ?? 50}%`,
+          top: `${design.name_y}%`,
+          width: '88%',
+          transform: 'translate(-50%, -50%)',
+        }}
       >
-        <p className="mx-auto max-w-[92%] text-balance font-serif" style={{ fontSize: '5.4cqw', lineHeight: 1.08 }}>
+        <p
+          className="mx-auto max-w-[92%] text-balance font-serif"
+          style={{ color: nameColor, fontSize: '5.4cqw', lineHeight: 1.08 }}
+        >
           {guestName}
         </p>
         <span
@@ -194,8 +197,13 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
       </div>
 
       <div
-        className={cn('absolute bottom-[5.5%] z-10 flex flex-col items-center', QR_ALIGN[design.qr_position])}
-        style={{ width: `${qrWidth}%` }}
+        className="absolute z-10"
+        style={{
+          left: `${design.qr_x ?? 50}%`,
+          top: `${design.qr_y ?? 82}%`,
+          width: `${qrWidth}%`,
+          transform: 'translate(-50%, -50%)',
+        }}
       >
         <div className="relative w-full">
           {cardTypeLabel ? (
@@ -223,14 +231,14 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
               size={160}
             />
           </div>
+          <p
+            className="absolute inset-x-0 top-full mt-[1.3cqw] text-center font-semibold uppercase"
+            style={{ color: design.text_color, opacity: 0.5, fontSize: '1.5cqw', letterSpacing: '0.26em' }}
+          >
+            Scan at the gate
+          </p>
         </div>
-        <p
-          className="mt-[1.3cqw] text-center font-semibold uppercase"
-          style={{ color: design.text_color, opacity: 0.5, fontSize: '1.5cqw', letterSpacing: '0.26em' }}
-        >
-          Scan at the gate
-        </p>
-        </div>
+      </div>
       </div>
     </div>
   );

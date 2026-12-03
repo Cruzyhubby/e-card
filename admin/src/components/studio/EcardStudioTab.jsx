@@ -5,7 +5,7 @@ import { Field, Select } from '../ui/Field';
 import DesignWorkflowPanel from './DesignWorkflowPanel';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../lib/api';
-import { DEFAULT_ECARD, E_CARD_TEMPLATES, CARD_TYPE_POSITIONS, QR_POSITIONS } from '../../lib/constants';
+import { DEFAULT_ECARD, E_CARD_TEMPLATES, CARD_TYPE_POSITIONS } from '../../lib/constants';
 import { cn, hexToHsl, hslToHex } from '../../lib/utils';
 
 function ColorField({ label, value, onChange }) {
@@ -58,7 +58,24 @@ function SliderRow({ icon: Icon, label, value, suffix, min, max, step = 1, onCha
 
 export default function EcardStudioTab({ event, guests, onSaved }) {
   const toast = useToast();
-  const savedConfig = useMemo(() => ({ ...DEFAULT_ECARD, ...(event.ecard_config || {}) }), [event.ecard_config]);
+  const savedConfig = useMemo(() => {
+    const saved = event.ecard_config || {};
+    const qrSize = Number(saved.qr_size) || DEFAULT_ECARD.qr_size;
+    const legacyX = saved.qr_position === 'bottom-left'
+      ? ((480 * 0.07) + qrSize / 2) / 480 * 100
+      : saved.qr_position === 'bottom-right'
+        ? ((480 * 0.93) - qrSize / 2) / 480 * 100
+        : 50;
+    const legacyY = ((680 * 0.945) - 17.04 - qrSize / 2) / 680 * 100;
+
+    return {
+      ...DEFAULT_ECARD,
+      ...saved,
+      name_color: saved.name_color ?? saved.text_color ?? DEFAULT_ECARD.name_color,
+      qr_x: saved.qr_x ?? Math.round(legacyX),
+      qr_y: saved.qr_y ?? Math.round(legacyY),
+    };
+  }, [event.ecard_config]);
   const [design, setDesign] = useState(savedConfig);
   const [guestId, setGuestId] = useState(guests[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
@@ -78,6 +95,7 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
       bg_color: template.bg_color,
       accent_color: template.accent_color,
       text_color: template.text_color,
+      name_color: template.text_color,
     }));
   };
 
@@ -160,10 +178,11 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
             </div>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <ColorField label="Background" value={design.bg_color} onChange={update('bg_color')} />
             <ColorField label="Accent" value={design.accent_color} onChange={update('accent_color')} />
             <ColorField label="Text" value={design.text_color} onChange={update('text_color')} />
+            <ColorField label="Guest name" value={design.name_color ?? design.text_color} onChange={update('name_color')} />
           </div>
 
           <div className="mt-5 space-y-5">
@@ -181,38 +200,46 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
               <div className="mt-1.5 h-1.5 rounded-full bg-[linear-gradient(to_right,#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000)] opacity-70" />
             </SliderRow>
 
-            <SliderRow
-              label="Guest name position"
-              icon={Sparkles}
-              value={design.name_y}
-              suffix="%"
-              min={20}
-              max={80}
-              onChange={update('name_y')}
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SliderRow
+                label="Guest name · horizontal"
+                icon={Sparkles}
+                value={design.name_x ?? 50}
+                suffix="%"
+                min={10}
+                max={90}
+                onChange={update('name_x')}
+              />
+              <SliderRow
+                label="Guest name · vertical"
+                icon={Sparkles}
+                value={design.name_y}
+                suffix="%"
+                min={20}
+                max={80}
+                onChange={update('name_y')}
+              />
+            </div>
 
-            <div>
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
-                <QrCode className="h-3.5 w-3.5 text-slate-500" />
-                QR placement
-              </p>
-              <div className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.02] p-1">
-                {QR_POSITIONS.map((position) => (
-                  <button
-                    key={position.value}
-                    type="button"
-                    onClick={() => update('qr_position')(position.value)}
-                    className={cn(
-                      'rounded-lg py-2 text-[10px] font-semibold transition',
-                      design.qr_position === position.value
-                        ? 'bg-accent-500/20 text-accent-200'
-                        : 'text-slate-500 hover:text-slate-300',
-                    )}
-                  >
-                    {position.label}
-                  </button>
-                ))}
-              </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SliderRow
+                label="QR · horizontal"
+                icon={QrCode}
+                value={design.qr_x ?? 50}
+                suffix="%"
+                min={10}
+                max={90}
+                onChange={update('qr_x')}
+              />
+              <SliderRow
+                label="QR · vertical"
+                icon={QrCode}
+                value={design.qr_y ?? 82}
+                suffix="%"
+                min={20}
+                max={92}
+                onChange={update('qr_y')}
+              />
             </div>
 
             <SliderRow
@@ -343,8 +370,7 @@ export default function EcardStudioTab({ event, guests, onSaved }) {
             <Sparkles className="h-4 w-4" />
           </span>
           <p className="text-[10px] leading-relaxed text-slate-500">
-            Keep the guest name clear of the QR block. The shaded QR panel sits in the lower{' '}
-            {design.qr_position === 'bottom-center' ? 'centre' : design.qr_position.replace('bottom-', '')} of the card.
+            Keep the guest name clear of the QR block. Both the name and the QR can be moved anywhere on the card.
           </p>
         </div>
       </div>

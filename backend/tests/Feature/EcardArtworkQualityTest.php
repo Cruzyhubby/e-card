@@ -119,6 +119,72 @@ class EcardArtworkQualityTest extends TestCase
         $this->assertSame('second.png', $event->refresh()->currentDesign()->original_name);
     }
 
+    public function test_the_guest_name_and_qr_follow_free_xy_positions(): void
+    {
+        $event = $this->event($this->organizer());
+        $guest = $this->guest($event);
+        $event->update(['ecard_config' => array_merge(EcardRendererService::defaultConfig(), [
+            'name_x' => 30,
+            'name_y' => 40,
+            'name_color' => '#FF8800',
+            'qr_x' => 70,
+            'qr_y' => 60,
+        ])]);
+
+        $config = app(EcardRendererService::class)->configFor($event->refresh());
+
+        $this->assertSame(30, $config['name_x']);
+        $this->assertSame(70, $config['qr_x']);
+        $this->assertSame(60, $config['qr_y']);
+        $this->assertSame('#FF8800', $config['name_color']);
+
+        $svg = app(EcardRendererService::class)->render($guest, $event->refresh());
+
+        // 30% of 480 for the name; 70% / 60% of the canvas for the 132px QR box.
+        $this->assertStringContainsString('<text x="144"', $svg);
+        $this->assertStringContainsString('fill="#FF8800"', $svg);
+        $this->assertStringContainsString('x="270" y="342"', $svg);
+    }
+
+    public function test_legacy_qr_presets_translate_to_centred_coordinates(): void
+    {
+        $event = $this->event($this->organizer());
+        $legacy = EcardRendererService::defaultConfig();
+        unset($legacy['qr_x'], $legacy['qr_y']);
+        $legacy['qr_position'] = 'bottom-left';
+        $event->update(['ecard_config' => $legacy]);
+
+        $config = app(EcardRendererService::class)->configFor($event->refresh());
+
+        $this->assertSame(21, $config['qr_x']);
+        $this->assertSame(82, $config['qr_y']);
+    }
+
+    public function test_free_positioning_can_be_saved_and_bounds_are_enforced(): void
+    {
+        $organizer = $this->organizer();
+        $event = $this->event($organizer);
+        Sanctum::actingAs($organizer);
+
+        $this->putJson("/api/events/{$event->id}", ['ecard_config' => [
+            'name_x' => 35,
+            'name_color' => '#112233',
+            'qr_x' => 65,
+            'qr_y' => 70,
+        ]])->assertOk();
+
+        $config = $event->refresh()->ecard_config;
+
+        $this->assertSame(35, $config['name_x']);
+        $this->assertSame(65, $config['qr_x']);
+        $this->assertSame(70, $config['qr_y']);
+        $this->assertSame('#112233', $config['name_color']);
+
+        $this->putJson("/api/events/{$event->id}", ['ecard_config' => ['qr_y' => 99]])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('ecard_config.qr_y');
+    }
+
     private function png(int $width, int $height): string
     {
         $image = imagecreatetruecolor($width, $height);

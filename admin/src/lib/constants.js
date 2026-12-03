@@ -140,8 +140,11 @@ export const DEFAULT_ECARD = {
   bg_color: '#08120E',
   accent_color: '#C49A3C',
   text_color: '#FDFAF3',
+  name_color: '#FDFAF3',
+  name_x: 50,
   name_y: 58,
-  qr_position: 'bottom-center',
+  qr_x: 50,
+  qr_y: 82,
   qr_size: 132,
   card_type_position: 'above',
 };
@@ -150,12 +153,6 @@ export const CARD_TYPE_POSITIONS = [
   { value: 'above', label: 'Above QR' },
   { value: 'below', label: 'Below QR' },
   { value: 'hidden', label: 'Hide' },
-];
-
-export const QR_POSITIONS = [
-  { value: 'bottom-left', label: 'Left' },
-  { value: 'bottom-center', label: 'Center' },
-  { value: 'bottom-right', label: 'Right' },
 ];
 
 export const GUEST_STATUSES = [
