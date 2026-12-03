@@ -210,7 +210,7 @@ export default function EcardPreview({ event, guest, config, artworkUrl, classNa
         }}
       >
         <div className="relative w-full">
-          {!showArtwork && cardTypeLabel ? (
+          {cardTypeLabel ? (
             <p
               className="absolute inset-x-0 text-center font-semibold uppercase"
               style={{

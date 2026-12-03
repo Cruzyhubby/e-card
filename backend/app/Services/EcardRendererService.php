@@ -516,8 +516,9 @@ class EcardRendererService
     }
 
     /**
-     * Imported artwork carries only the QR; the studio design also shows the
-     * white frame, the card-type label and the gate caption.
+     * The guest name, card-type label and QR are the live overlay on imported
+     * artwork; the studio design additionally shows the white frame and the
+     * gate caption.
      */
     private function qrBlock(Guest $guest, array $config, string $accent, string $textColor, bool $compact = false): string
     {
@@ -533,7 +534,7 @@ class EcardRendererService
         $qrSize = (int) round($compact ? $boxWidth : $boxWidth - ($padding * 2));
 
         $html = [];
-        if (! $compact && $config['card_type_position'] !== 'hidden') {
+        if ($config['card_type_position'] !== 'hidden') {
             $html[] = $this->text(
                 $boxX + ($boxWidth / 2),
                 $config['card_type_position'] === 'below'

@@ -34,9 +34,9 @@ class EcardArtworkQualityTest extends TestCase
         $this->assertStringContainsString('translate(0 0) scale(2)', $svg);
         $this->assertStringContainsString('Chiamaka Balogun', $svg);
         $this->assertStringContainsString('<svg', $svg);
-        // Imported artwork carries only the guest name and the QR block.
+        // Imported artwork carries the guest name, the card-type label and the QR block.
+        $this->assertStringContainsString('DOUBLE PASS', $svg);
         $this->assertStringNotContainsString('TABLE 6', $svg);
-        $this->assertStringNotContainsString('DOUBLE PASS', $svg);
         $this->assertStringNotContainsString('SCAN AT THE GATE', $svg);
         $this->assertStringNotContainsString('<line', $svg);
         // The QR sits directly on the artwork: no white frame or background.
