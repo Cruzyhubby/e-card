@@ -10,6 +10,7 @@ const LABELS = [
   { match: /^\/events\//, label: 'Event studio' },
   { match: /^\/ushers/, label: 'Gate accounts' },
   { match: /^\/gate-logs/, label: 'Gate logs' },
+  { match: /^\/templates/, label: 'Sample templates' },
   { match: /^\/organizers/, label: 'Organizers' },
   { match: /^\/audit-logs/, label: 'Audit logs' },
   { match: /^\/account/, label: 'My account' },

@@ -6,6 +6,7 @@ import {
   CircleUser,
   Clock,
   LayoutDashboard,
+  LayoutTemplate,
   Lock,
   LogOut,
   ScanLine,
@@ -33,6 +34,7 @@ const NAV_BY_ROLE = {
   ],
   organizer: [
     { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: '/templates', label: 'Sample templates', icon: LayoutTemplate },
     { to: '/ushers', label: 'Gate accounts', icon: Users },
     { to: '/usher-shifts', label: 'Usher shifts', icon: Clock },
     { to: '/gate-logs', label: 'Gate logs', icon: ScanLine },

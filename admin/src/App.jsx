@@ -8,6 +8,7 @@ import ChangePasswordPage from './pages/ChangePasswordPage';
 import DashboardPage from './pages/DashboardPage';
 import EventStudioPage from './pages/EventStudioPage';
 import GateLogsPage from './pages/GateLogsPage';
+import TemplatesPage from './pages/TemplatesPage';
 import UshersPage from './pages/UshersPage';
 import UsherShiftsPage from './pages/UsherShiftsPage';
 import SettingsPage from './pages/SettingsPage';
@@ -107,6 +108,14 @@ export default function App() {
               element={
                 <RequireRole roles={['organizer']}>
                   <UshersPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/templates"
+              element={
+                <RequireRole roles={['organizer']}>
+                  <TemplatesPage />
                 </RequireRole>
               }
             />
