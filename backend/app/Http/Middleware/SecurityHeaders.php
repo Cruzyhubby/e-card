@@ -10,6 +10,10 @@ class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Server-rendered pages embed one <style> block; sign it per response.
+        $nonce = base64_encode(random_bytes(16));
+        $request->attributes->set('csp_nonce', $nonce);
+
         $response = $next($request);
 
         // PHP's built-in server advertises the exact runtime version.
@@ -28,7 +32,7 @@ class SecurityHeaders
         }
 
         if (! $response->headers->has('Content-Security-Policy')) {
-            $response->headers->set('Content-Security-Policy', $this->policy());
+            $response->headers->set('Content-Security-Policy', $this->policy($nonce));
         }
 
         if (! $response->headers->has('Permissions-Policy')) {
@@ -42,7 +46,7 @@ class SecurityHeaders
         return $response;
     }
 
-    private function policy(): string
+    private function policy(string $nonce): string
     {
         // Vite injects inline module bootstrapping in local development only.
         $script = app()->environment('local')
@@ -60,7 +64,7 @@ class SecurityHeaders
             "frame-ancestors 'self'",
             "form-action 'self'",
             'script-src '.$script,
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "style-src 'self' 'nonce-".$nonce."' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: blob:",
             'connect-src '.$connect,

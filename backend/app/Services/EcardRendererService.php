@@ -152,7 +152,7 @@ class EcardRendererService
      * Render the card exactly as the organizer designed it in the studio
      * (admin/src/components/ui/EcardPreview.jsx), expressed on the 480×680 canvas.
      */
-    public function render(Guest $guest, Event $event): string
+    public function render(Guest $guest, Event $event, ?string $nonce = null): string
     {
         $config = $this->configFor($event);
         $accent = $config['accent_color'];
@@ -161,7 +161,7 @@ class EcardRendererService
         $artwork = $event->currentDesign();
 
         if ($artwork !== null && $artwork->file_data !== null) {
-            return $this->renderArtwork($guest, $config, $artwork->file_data, $artwork->format);
+            return $this->renderArtwork($guest, $config, $artwork->file_data, $artwork->format, $nonce);
         }
 
         $monogram = $this->initials($event->host_name);
@@ -175,7 +175,7 @@ class EcardRendererService
             self::HEIGHT,
             $this->escape($event->title.' invitation')
         );
-        $svg[] = $this->background($accent);
+        $svg[] = $this->background($accent, $nonce);
         $svg[] = sprintf('<rect width="%d" height="%d" fill="%s"/>', self::WIDTH, self::HEIGHT, $config['bg_color']);
         $svg[] = sprintf('<rect width="%d" height="%d" fill="url(#eclat-glow-top)"/>', self::WIDTH, self::HEIGHT);
         $svg[] = sprintf('<rect width="%d" height="%d" fill="url(#eclat-glow-bottom)"/>', self::WIDTH, self::HEIGHT);
@@ -310,7 +310,7 @@ class EcardRendererService
      * never cropped or downsampled; the guest name and live QR are scaled onto
      * it as an overlay layer.
      */
-    private function renderArtwork(Guest $guest, array $config, string $fileData, ?string $format): string
+    private function renderArtwork(Guest $guest, array $config, string $fileData, ?string $format, ?string $nonce = null): string
     {
         $mime = DesignService::MIME[$format ?? 'svg'] ?? 'image/png';
         [$width, $height] = $this->artworkSize($fileData, $format);
@@ -330,7 +330,7 @@ class EcardRendererService
                 $height,
                 $this->escape($guest->name.' invitation')
             ),
-            $this->fontStyles(),
+            $this->fontStyles($nonce),
             sprintf('<rect width="%d" height="%d" fill="%s"/>', $width, $height, $config['bg_color']),
             sprintf(
                 '<image href="data:%s;base64,%s" x="0" y="0" width="%d" height="%d" preserveAspectRatio="none"/>',
@@ -409,9 +409,9 @@ class EcardRendererService
         return null;
     }
 
-    private function background(string $accent): string
+    private function background(string $accent, ?string $nonce = null): string
     {
-        return $this->fontStyles()
+        return $this->fontStyles($nonce)
             .'<defs>'
             .'<radialGradient id="eclat-glow-top" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"'
             .' gradientTransform="translate(422.4 -27.2) scale(336 353.6)">'
@@ -430,35 +430,40 @@ class EcardRendererService
      * Embed the studio's webfonts so a downloaded SVG keeps the designed typography
      * even when it is opened offline or embedded as an image.
      */
-    private function fontStyles(): string
+    private function fontStyles(?string $nonce = null): string
     {
-        static $styles = null;
+        static $faces = null;
 
-        if ($styles !== null) {
-            return $styles;
-        }
+        if ($faces === null) {
+            $faces = '';
 
-        $faces = '';
+            foreach ([
+                "'Instrument Serif'" => ['instrument-serif-latin.woff2', '400'],
+                "'Plus Jakarta Sans'" => ['plus-jakarta-sans-latin.woff2', '400 800'],
+            ] as $family => [$file, $weight]) {
+                $path = resource_path('fonts/'.$file);
 
-        foreach ([
-            "'Instrument Serif'" => ['instrument-serif-latin.woff2', '400'],
-            "'Plus Jakarta Sans'" => ['plus-jakarta-sans-latin.woff2', '400 800'],
-        ] as $family => [$file, $weight]) {
-            $path = resource_path('fonts/'.$file);
+                if (! is_file($path)) {
+                    continue;
+                }
 
-            if (! is_file($path)) {
-                continue;
+                $faces .= sprintf(
+                    "@font-face{font-family:%s;font-style:normal;font-weight:%s;src:url(data:font/woff2;base64,%s) format('woff2');}",
+                    $family,
+                    $weight,
+                    base64_encode((string) file_get_contents($path))
+                );
             }
-
-            $faces .= sprintf(
-                "@font-face{font-family:%s;font-style:normal;font-weight:%s;src:url(data:font/woff2;base64,%s) format('woff2');}",
-                $family,
-                $weight,
-                base64_encode((string) file_get_contents($path))
-            );
         }
 
-        return $styles = $faces === '' ? '' : '<style>'.$faces.'</style>';
+        if ($faces === '') {
+            return '';
+        }
+
+        // Embedded in a page, the style element needs this response's nonce.
+        $attr = $nonce === null ? '' : ' nonce="'.$this->escape($nonce).'"';
+
+        return '<style'.$attr.'>'.$faces.'</style>';
     }
 
     /**

@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..800&family=Playfair+Display:wght@400..900&display=swap" rel="stylesheet">
-    <style>
+    <style nonce="{{ request()->attributes->get('csp_nonce') }}">
         :root {
             --accent: {{ $event->accent_color }};
             --ink: #2E2A24;
@@ -149,6 +149,11 @@
             font-weight: 600;
         }
 
+        .ticket-number {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            letter-spacing: 0.12em;
+        }
+
         .badge {
             display: inline-flex;
             align-items: center;
@@ -270,7 +275,7 @@
                     </div>
                     <div>
                         <dt>Ticket no.</dt>
-                        <dd style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.12em;">{{ $guest->ticket_number }}</dd>
+                        <dd class="ticket-number">{{ $guest->ticket_number }}</dd>
                     </div>
                 </dl>
 

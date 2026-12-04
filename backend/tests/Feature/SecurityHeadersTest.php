@@ -23,6 +23,11 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", $policy);
         $this->assertStringContainsString("script-src 'self'", $policy);
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $policy);
+        $this->assertStringNotContainsString("'unsafe-inline'", $policy);
+        $this->assertMatchesRegularExpression(
+            "#style-src 'self' 'nonce-[A-Za-z0-9+/=]+' https://fonts\.googleapis\.com#",
+            $policy
+        );
     }
 
     public function test_hsts_is_only_sent_on_secure_requests(): void

@@ -23,6 +23,16 @@ class PublicInvitationPageTest extends TestCase
             ->assertSee('js/invitation-download.js', false);
 
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+        $policy = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertStringNotContainsString("'unsafe-inline'", $policy);
+        $this->assertSame(1, preg_match("#style-src 'self' 'nonce-([^']+)'#", $policy, $match));
+        $this->assertGreaterThanOrEqual(1, substr_count((string) $response->getContent(), 'nonce="'.$match[1].'"'));
+
+        $second = $this->get('/i/'.$guest->qr_token);
+        $secondPolicy = (string) $second->headers->get('Content-Security-Policy');
+        $this->assertSame(1, preg_match("#style-src 'self' 'nonce-([^']+)'#", $secondPolicy, $secondMatch));
+        $this->assertNotSame($match[1], $secondMatch[1]);
     }
 
     public function test_legacy_svg_download_links_open_the_png_page(): void

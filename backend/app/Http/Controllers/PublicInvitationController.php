@@ -21,7 +21,7 @@ class PublicInvitationController extends Controller
             ->view('invitation', [
                 'guest' => $guest,
                 'event' => $event,
-                'ecardSvg' => $renderer->render($guest, $event),
+                'ecardSvg' => $renderer->render($guest, $event, request()->attributes->get('csp_nonce')),
             ])
             // Guests often reopen links from WhatsApp; never let an old page cache keep serving the SVG download.
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
