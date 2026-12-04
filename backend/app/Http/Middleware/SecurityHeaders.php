@@ -12,6 +12,9 @@ class SecurityHeaders
     {
         $response = $next($request);
 
+        // PHP's built-in server advertises the exact runtime version.
+        $response->headers->remove('X-Powered-By');
+
         if (! $response->headers->has('X-Content-Type-Options')) {
             $response->headers->set('X-Content-Type-Options', 'nosniff');
         }
