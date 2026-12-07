@@ -55,6 +55,9 @@ RUN apk add --no-cache \
         freetype \
         libjpeg-turbo \
         libpng \
+        rsvg-convert \
+        fontconfig \
+        ttf-dejavu \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" \
         gd \
@@ -67,6 +70,9 @@ RUN apk add --no-cache \
     && rm -rf /var/cache/apk/*
 
 COPY backend/docker/php.ini /usr/local/etc/php/conf.d/eclat.ini
+# Card typography for the WhatsApp PNGs rasterised by rsvg-convert.
+COPY backend/resources/fonts/instrument-serif-latin.ttf backend/resources/fonts/plus-jakarta-sans-latin.ttf /usr/share/fonts/truetype/eclat/
+RUN fc-cache -f >/dev/null
 COPY deploy/render/nginx.conf.template /etc/nginx/nginx.conf.template
 COPY deploy/render/php-location.conf /etc/nginx/php-location.conf
 COPY deploy/render/supervisord.conf /etc/supervisord.conf

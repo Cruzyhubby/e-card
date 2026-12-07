@@ -15,6 +15,8 @@ use BaconQrCode\Renderer\RendererStyle\Fill;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 class EcardRendererService
@@ -146,6 +148,43 @@ class EcardRendererService
     {
         return (new Writer(new GDLibRenderer($size, 4)))
             ->writeString($content, Encoder::DEFAULT_BYTE_MODE_ENCODING, ErrorCorrectionLevel::M());
+    }
+
+    /**
+     * WhatsApp can only attach a raster image, so the card SVG the browser and
+     * e-mail use is converted with librsvg. The runtime image installs
+     * rsvg-convert plus the two card fonts so the PNG matches the design.
+     */
+    public function cardPng(Guest $guest, Event $event, int $width = 1080): string
+    {
+        $binary = (string) config('eclat.ecard.rsvg_binary', '/usr/bin/rsvg-convert');
+
+        if (! is_file($binary) || ! is_executable($binary)) {
+            throw new RuntimeException('E-card PNG conversion is not available on this host.');
+        }
+
+        $process = new Process(
+            [$binary, '--format', 'png', '--width', (string) $width],
+            null,
+            null,
+            $this->render($guest, $event),
+            30
+        );
+        $process->run();
+
+        $png = $process->getOutput();
+
+        if (! $process->isSuccessful() || $png === '' || ! str_starts_with($png, "\x89PNG")) {
+            Log::warning('E-card PNG conversion failed.', [
+                'guest_id' => $guest->id,
+                'event_id' => $event->id,
+                'exit_code' => $process->getExitCode(),
+            ]);
+
+            throw new RuntimeException('E-card PNG conversion failed.');
+        }
+
+        return $png;
     }
 
     /**

@@ -270,12 +270,53 @@ class MessagingService
         }
 
         $version = $this->platformValue('whatsapp.api_version', (string) config('services.whatsapp.api_version', 'v21.0'));
-        $endpoint = "https://graph.facebook.com/{$version}/{$phoneNumberId}/messages";
+        $base = "https://graph.facebook.com/{$version}/{$phoneNumberId}";
+
+        // The guest receives the invitation card as a PNG first, then the
+        // text message. WhatsApp fetches images by media id, so the card is
+        // uploaded first instead of exposing a public URL.
+        $card = $this->ecards->cardPng($guest, $event);
+
+        $mediaResponse = Http::withToken($token)
+            ->acceptJson()
+            ->timeout(30)
+            ->attach('file', $card, 'invitation-card.png', ['Content-Type' => 'image/png'])
+            ->post($base.'/media', [
+                'messaging_product' => 'whatsapp',
+                'type' => 'image/png',
+            ]);
+
+        if ($mediaResponse->failed()) {
+            throw new RuntimeException('WhatsApp media upload error: '.$mediaResponse->body());
+        }
+
+        $mediaId = $mediaResponse->json('id');
+
+        if (! is_string($mediaId) || $mediaId === '') {
+            throw new RuntimeException('WhatsApp media upload did not return a media id.');
+        }
+
+        $imageResponse = Http::withToken($token)
+            ->acceptJson()
+            ->timeout(20)
+            ->post($base.'/messages', [
+                'messaging_product' => 'whatsapp',
+                'recipient_type' => 'individual',
+                'to' => $phone,
+                'type' => 'image',
+                'image' => [
+                    'id' => $mediaId,
+                ],
+            ]);
+
+        if ($imageResponse->failed()) {
+            throw new RuntimeException('WhatsApp card delivery error: '.$imageResponse->body());
+        }
 
         $response = Http::withToken($token)
             ->acceptJson()
             ->timeout(15)
-            ->post($endpoint, [
+            ->post($base.'/messages', [
                 'messaging_product' => 'whatsapp',
                 'recipient_type' => 'individual',
                 'to' => $phone,
@@ -288,24 +329,6 @@ class MessagingService
 
         if ($response->failed()) {
             throw new RuntimeException('WhatsApp Cloud API error: '.$response->body());
-        }
-
-        // The QR follows the message and opens the guest's portal, where the e-card can be viewed and downloaded.
-        $qrResponse = Http::withToken($token)
-            ->acceptJson()
-            ->timeout(15)
-            ->post($endpoint, [
-                'messaging_product' => 'whatsapp',
-                'recipient_type' => 'individual',
-                'to' => $phone,
-                'type' => 'image',
-                'image' => [
-                    'link' => $guest->qr_image_url,
-                ],
-            ]);
-
-        if ($qrResponse->failed()) {
-            throw new RuntimeException('WhatsApp QR delivery error: '.$qrResponse->body());
         }
 
         $providerMessageId = $response->json('messages.0.id');

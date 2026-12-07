@@ -109,6 +109,8 @@ return [
         'name_y_max' => 80,
         'qr_size_min' => 88,
         'qr_size_max' => 180,
+        // WhatsApp needs a raster card; the SVG is converted with librsvg.
+        'rsvg_binary' => env('ECARD_RSVG_BINARY', '/usr/bin/rsvg-convert'),
     ],
 
     /*
