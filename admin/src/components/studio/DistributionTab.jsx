@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Crown,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import ConfirmDialog from '../ui/ConfirmDialog';
+import EcardPreview from '../ui/EcardPreview';
 import FauxQr from '../ui/FauxQr';
 import { Select } from '../ui/Field';
 import { useToast } from '../../context/ToastContext';
@@ -84,7 +85,26 @@ export default function DistributionTab({ event, guests, onChanged }) {
   const [audience, setAudience] = useState('all');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  const [artworkUrl, setArtworkUrl] = useState(null);
   const textareaRef = useRef(null);
+
+  // The WhatsApp preview shows the same artwork the guest receives, if any.
+  useEffect(() => {
+    let cancelled = false;
+
+    api.designs
+      .overview(event.id)
+      .then((payload) => {
+        if (!cancelled && payload?.latest?.status === 'active') {
+          setArtworkUrl(payload.latest.file_url || null);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id]);
 
   const pending = guests.filter((guest) => guest.status === 'pending');
   const vipPending = pending.filter((guest) => guest.is_vip);
@@ -335,18 +355,16 @@ export default function DistributionTab({ event, guests, onChanged }) {
               <div className="mx-auto mb-4 w-fit rounded-md bg-[#182229] px-2.5 py-1 text-[9px] font-medium uppercase tracking-wide text-slate-500">
                 Today
               </div>
-              <div className="ml-auto max-w-[92%] rounded-xl rounded-tr-sm bg-[#005c4b] p-2.5 shadow-lg">
+              <div className="ml-auto w-[58%] max-w-[200px]">
+                <EcardPreview event={event} guest={previewGuest} artworkUrl={artworkUrl} />
+                <p className="mt-1 text-right text-[8px] text-emerald-200/60">
+                  Invitation card · sent first as a PNG
+                </p>
+              </div>
+              <div className="ml-auto mt-3 max-w-[92%] rounded-xl rounded-tr-sm bg-[#005c4b] p-2.5 shadow-lg">
                 <p className="whitespace-pre-line break-words text-[11px] leading-relaxed text-slate-100">{preview}</p>
-                <span className="mt-2 block w-fit rounded-lg bg-white p-2">
-                  <FauxQr
-                    seed={`${previewGuest?.qr_token || 'preview'}-ecard`}
-                    size={112}
-                    fg="#0A1712"
-                    bg="#FFFFFF"
-                  />
-                </span>
                 <p className="mt-1.5 text-right text-[8px] text-emerald-200/60">
-                  QR scans to {previewGuest?.name?.split(' ')[0] || 'the guest'}&apos;s e-card download
+                  Message · follows the card
                 </p>
               </div>
               <div className="ml-auto mt-3 w-fit rounded-xl rounded-tr-sm bg-[#202c33] px-3 py-2 text-[10px] text-slate-400">
