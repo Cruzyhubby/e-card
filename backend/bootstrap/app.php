@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\AuthenticateApiClient;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureSuperAdmin;
@@ -45,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
             'account.active' => EnsureActiveAccount::class,
+            'api.key' => AuthenticateApiClient::class,
             'password.changed' => EnsurePasswordChanged::class,
             'super-admin' => EnsureSuperAdmin::class,
         ]);

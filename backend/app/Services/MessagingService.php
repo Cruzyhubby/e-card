@@ -6,6 +6,9 @@ use App\Mail\InvitationMail;
 use App\Models\Event;
 use App\Models\Guest;
 use App\Models\MessageDispatch;
+use App\Services\WhatsApp\WhatsAppApiException;
+use App\Services\WhatsApp\WhatsAppClient;
+use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -186,7 +189,7 @@ class MessagingService
         }
 
         $countryCode = trim((string) $this->settings->get('sms.country_code', (string) config('services.sms.country_code', '255')));
-        $phone = $this->normalizeWithCountryCode($recipient, $countryCode !== '' ? $countryCode : '255');
+        $phone = PhoneNumber::normalize($recipient, $countryCode !== '' ? $countryCode : '255');
 
         if ($phone === null) {
             throw new RuntimeException('Guest phone number cannot be used for SMS.');
@@ -263,77 +266,66 @@ class MessagingService
         }
 
         $countryCode = trim((string) $this->settings->get('sms.country_code', (string) config('services.sms.country_code', '255')));
-        $phone = $this->normalizeWithCountryCode($recipient, $countryCode !== '' ? $countryCode : '255');
+        $phone = PhoneNumber::normalize($recipient, $countryCode !== '' ? $countryCode : '255');
 
         if ($phone === null) {
             throw new RuntimeException('Guest phone number cannot be used for WhatsApp.');
         }
 
         $version = $this->platformValue('whatsapp.api_version', (string) config('services.whatsapp.api_version', 'v21.0'));
-        $base = "https://graph.facebook.com/{$version}/{$phoneNumberId}";
+        $client = new WhatsAppClient($token, $phoneNumberId, $version);
 
-        // The guest receives the invitation card as a PNG first, then the
-        // text message. WhatsApp fetches images by media id, so the card is
-        // uploaded first instead of exposing a public URL.
-        $card = $this->ecards->cardPng($guest, $event);
+        try {
+            $templateName = trim((string) $this->settings->get('whatsapp.template_name', ''));
 
-        $mediaResponse = Http::withToken($token)
-            ->acceptJson()
-            ->timeout(30)
-            ->attach('file', $card, 'invitation-card.png', ['Content-Type' => 'image/png'])
-            ->post($base.'/media', [
-                'messaging_product' => 'whatsapp',
-                'type' => 'image/png',
-            ]);
+            if ($templateName !== '') {
+                return $this->deliverWhatsAppTemplate($client, $event, $guest, $phone, $templateName);
+            }
 
-        if ($mediaResponse->failed()) {
-            throw new RuntimeException('WhatsApp media upload error: '.$mediaResponse->body());
+            // Free-form fallback: card PNG first, then the text message. This
+            // only works for test numbers or inside the 24-hour reply window.
+            $mediaId = $client->uploadMedia($this->ecards->cardPng($guest, $event));
+            $client->sendImage($phone, $mediaId);
+
+            return $client->sendText($phone, $message);
+        } catch (WhatsAppApiException $exception) {
+            throw new RuntimeException($exception->friendlyMessage(), 0, $exception);
         }
+    }
 
-        $mediaId = $mediaResponse->json('id');
+    private function deliverWhatsAppTemplate(
+        WhatsAppClient $client,
+        Event $event,
+        Guest $guest,
+        string $phone,
+        string $templateName,
+    ): ?string {
+        $language = trim((string) $this->settings->get('whatsapp.template_language', 'en_US'));
+        $headerImage = (string) $this->settings->get('whatsapp.template_header_image', 'yes') !== 'no';
 
-        if (! is_string($mediaId) || $mediaId === '') {
-            throw new RuntimeException('WhatsApp media upload did not return a media id.');
-        }
+        $mediaId = $headerImage
+            ? $client->uploadMedia($this->ecards->cardPng($guest, $event))
+            : null;
 
-        $imageResponse = Http::withToken($token)
-            ->acceptJson()
-            ->timeout(20)
-            ->post($base.'/messages', [
-                'messaging_product' => 'whatsapp',
-                'recipient_type' => 'individual',
-                'to' => $phone,
-                'type' => 'image',
-                'image' => [
-                    'id' => $mediaId,
-                ],
-            ]);
+        $tableNumber = $guest->table_number !== null
+            ? (string) $guest->table_number
+            : (string) config('eclat.unassigned_table_label');
 
-        if ($imageResponse->failed()) {
-            throw new RuntimeException('WhatsApp card delivery error: '.$imageResponse->body());
-        }
+        $ticketNumber = trim((string) $guest->ticket_number);
 
-        $response = Http::withToken($token)
-            ->acceptJson()
-            ->timeout(15)
-            ->post($base.'/messages', [
-                'messaging_product' => 'whatsapp',
-                'recipient_type' => 'individual',
-                'to' => $phone,
-                'type' => 'text',
-                'text' => [
-                    'preview_url' => true,
-                    'body' => $message,
-                ],
-            ]);
-
-        if ($response->failed()) {
-            throw new RuntimeException('WhatsApp Cloud API error: '.$response->body());
-        }
-
-        $providerMessageId = $response->json('messages.0.id');
-
-        return is_string($providerMessageId) ? $providerMessageId : null;
+        return $client->sendTemplate(
+            $phone,
+            $templateName,
+            $language !== '' ? $language : 'en_US',
+            [
+                $guest->name,
+                $event->title,
+                $tableNumber,
+                $ticketNumber !== '' ? $ticketNumber : 'N/A',
+                rtrim((string) config('app.url'), '/').'/i/'.$guest->qr_token,
+            ],
+            $mediaId
+        );
     }
 
     private function deliverEmail(Event $event, Guest $guest, string $recipient, string $message): ?string
@@ -411,25 +403,5 @@ class MessagingService
         $value = trim((string) ($channel === 'email' ? $guest->email : $guest->phone));
 
         return $value === '' ? null : $value;
-    }
-
-    private function normalizeWithCountryCode(string $phone, string $countryCode): ?string
-    {
-        $digits = preg_replace('/\D+/', '', $phone);
-        $code = preg_replace('/\D+/', '', $countryCode);
-
-        if (! is_string($digits) || $digits === '' || ! is_string($code) || $code === '') {
-            return null;
-        }
-
-        if (str_starts_with($digits, '00')) {
-            $digits = substr($digits, 2);
-        }
-
-        if (str_starts_with($digits, '0')) {
-            $digits = $code.substr($digits, 1);
-        }
-
-        return strlen($digits) >= 8 ? $digits : null;
     }
 }

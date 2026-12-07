@@ -322,6 +322,15 @@ export const api = {
       get: () => request('/admin/settings'),
       update: (settings) => request('/admin/settings', { method: 'PUT', body: { settings } }),
     },
+    whatsapp: {
+      verify: () => request('/admin/whatsapp/verify', { method: 'POST' }),
+      test: (to) => request('/admin/whatsapp/test', { method: 'POST', body: { to } }),
+    },
+    apiClients: {
+      list: () => request('/admin/api-clients'),
+      create: (name) => request('/admin/api-clients', { method: 'POST', body: { name } }),
+      revoke: (clientId) => request(`/admin/api-clients/${clientId}`, { method: 'DELETE' }),
+    },
   },
 
   invitations: {

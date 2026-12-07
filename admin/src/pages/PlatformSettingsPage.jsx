@@ -21,6 +21,7 @@ import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
 import { Field, Input, Select } from '../components/ui/Field';
 import { PageLoader } from '../components/ui/Skeleton';
+import WhatsAppApiPanel from '../components/platform/WhatsAppApiPanel';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
@@ -29,6 +30,7 @@ const GROUP_ICONS = {
   Delivery: Send,
   'WhatsApp gateway': MessageCircle,
   'Meta Cloud API': MessageCircle,
+  'WhatsApp template': MessageCircle,
   'SMS gateway': Smartphone,
   'Kilakona SMS': Smartphone,
   'Email SMTP': Mail,
@@ -38,6 +40,7 @@ const GROUP_TONES = {
   Delivery: 'text-accent-300 border-accent-400/20 bg-accent-500/10',
   'WhatsApp gateway': 'text-emerald-300 border-emerald-400/20 bg-emerald-500/10',
   'Meta Cloud API': 'text-emerald-300 border-emerald-400/20 bg-emerald-500/10',
+  'WhatsApp template': 'text-emerald-300 border-emerald-400/20 bg-emerald-500/10',
   'SMS gateway': 'text-gold border-gold/20 bg-gold/10',
   'Kilakona SMS': 'text-gold border-gold/20 bg-gold/10',
   'Email SMTP': 'text-sky-300 border-sky-400/20 bg-sky-500/10',
@@ -477,6 +480,8 @@ export default function PlatformSettingsPage() {
               </div>
             </div>
           </section>
+
+          <WhatsAppApiPanel />
         </div>
 
         <div className="space-y-5">

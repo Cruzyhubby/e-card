@@ -643,3 +643,62 @@ GET returns `{ "settings": { "groups": [ { "name": "Meta Cloud API", "fields": [
 PUT body: `{ "settings": { "whatsapp.token": "EAA...", "mail.password": null } }`. Only changed keys are needed. For a secret, an empty string keeps the stored value and `null` clears it; for non-secrets, an empty string restores the default. Secrets are encrypted at rest. Response: `{ settings, updated: ["key", ...] }`.
 
 Provider selection keys: `sms.provider` is `log` or `kilakona`; `whatsapp.provider` is `meta`. Kilakona SMS needs `sms.api_key` and `sms.api_secret` plus the shared `sms.sender_id`; WhatsApp needs `whatsapp.token` and `whatsapp.phone_number_id`.
+
+---
+
+## Public WhatsApp API
+
+Send WhatsApp messages from another system through Fahari's Meta Cloud API credentials. Authenticated with a hashed API key issued in **Platform settings → WhatsApp API clients**; user tokens are not accepted. Keys are shown once, prefixed `fh_live_`, and revocable instantly.
+
+### `POST /api/whatsapp/messages`
+
+Headers:
+
+| Header | Required | Notes |
+| --- | --- | --- |
+| `X-Api-Key` | yes | `fh_live_…` key from Platform settings |
+| `Content-Type` | yes | `application/json` |
+| `Idempotency-Key` | no | 1–100 chars `[A-Za-z0-9._:-]`; replays the first result for 24h+ (stored permanently per key) |
+
+Body — exactly one of `text` or `template`:
+
+```json
+{ "to": "0712 345 678", "text": "Habari Amina", "preview_url": true }
+```
+
+```json
+{
+  "to": "+255 712 345 678",
+  "template": {
+    "name": "fahari_invitation",
+    "language": "en_US",
+    "body_params": ["Amina", "Gala Night", "6", "ABCD-1234", "https://example.com/i/abc"],
+    "header_image_url": "https://example.com/card.png"
+  }
+}
+```
+
+`to` is normalised with the platform country code (`sms.country_code`, default `255`). `template.body_params` accepts strings or numbers (max 10, each ≤1024 chars). `header_image_url` must be `https://`.
+
+Responses:
+
+- `201 { "id": "wamid…", "status": "sent", "type": "text" | "template" }`
+- `200` with `"replayed": true` when the same `Idempotency-Key` is repeated
+- `401` missing/revoked key
+- `409` platform is in log mode (delivery disabled)
+- `422` validation (both or neither of text/template, bad phone, bad template fields)
+- `502 { "message": "…", "error": { "code": 190, "subcode": null, "fbtrace_id": "…" } }` Meta rejected the message
+- `429` rate limit (60/min per key, 120/min per IP)
+- `503` WhatsApp credentials not configured
+
+Meta error mapping (friendly text is returned in `message`): `190/102/463/467` expired token, `131047/131051` template required outside the 24-hour window, `131026` undeliverable, `132001` template name/language not approved, `132000` parameter mismatch, `131030` number not in the test list.
+
+Every send is recorded in `api_whatsapp_messages` with a masked recipient, status, provider message id and Meta error code. Full phone numbers and API keys are never stored in plaintext.
+
+### Admin endpoints (super admin)
+
+- `GET /api/admin/api-clients` → `{ clients: [{ id, name, key_prefix, active, last_used_at, created_at }] }`
+- `POST /api/admin/api-clients` body `{ "name": "Booking system" }` → `201 { client, key }` (the only time `key` is returned)
+- `DELETE /api/admin/api-clients/{id}` → revokes (`active: false`)
+- `POST /api/admin/whatsapp/verify` → `{ result: { ok, status: verified|valid_limited|invalid_token|error, message, display_phone_number?, verified_name?, quality_rating?, api_code? } }` — never returns the token
+- `POST /api/admin/whatsapp/test` body `{ "to": "0712345678" }` → sends a text message; requires live mode and the recipient to be inside the 24-hour window/test list
