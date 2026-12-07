@@ -43,31 +43,29 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
         }
 
+        // API payloads carry tokens and guest data: never let a proxy or
+        // browser cache them, and keep them out of search indexes.
+        if ($request->is('api/*')) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
+
         return $response;
     }
 
     private function policy(string $nonce): string
     {
-        // Vite injects inline module bootstrapping in local development only.
-        $script = app()->environment('local')
-            ? "'self' 'unsafe-inline'"
-            : "'self'";
-
-        $connect = app()->environment('local')
-            ? "'self' ws: wss: http://localhost:* http://127.0.0.1:*"
-            : "'self'";
-
         return implode('; ', [
             "default-src 'self'",
             "base-uri 'self'",
             "object-src 'none'",
             "frame-ancestors 'self'",
             "form-action 'self'",
-            'script-src '.$script,
+            "script-src 'self'",
             "style-src 'self' 'nonce-".$nonce."' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: blob:",
-            'connect-src '.$connect,
+            "connect-src 'self'",
             "manifest-src 'self'",
             "worker-src 'self' blob:",
         ]);

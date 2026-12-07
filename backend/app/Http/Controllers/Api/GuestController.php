@@ -11,6 +11,7 @@ use App\Http\Resources\GuestResource;
 use App\Models\Event;
 use App\Models\Guest;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\CallingService;
 use App\Services\GuestExportService;
 use App\Services\GuestImportService;
@@ -85,6 +86,8 @@ class GuestController extends Controller
         $guest = $event->guests()->create($data);
         $calling->autoAssignGuest($guest);
 
+        AuditLogger::record('guest.created', 'Added a guest to "'.$event->title.'".', 'Guest', $guest->id);
+
         $warnings = $this->seatingWarnings($event, $guest, $tables);
         $payload = (new GuestResource($guest))->toArray($request);
 
@@ -133,6 +136,8 @@ class GuestController extends Controller
             $calling->closeForGuest($guest);
         }
 
+        AuditLogger::record('guest.updated', 'Updated a guest in "'.$guest->event->title.'".', 'Guest', $guest->id);
+
         $warnings = $this->seatingWarnings($guest->event, $guest, $tables);
         $payload = (new GuestResource($guest))->toArray($request);
 
@@ -143,7 +148,12 @@ class GuestController extends Controller
     {
         $this->authorize('update', $guest->event);
 
+        $eventTitle = $guest->event->title;
+        $guestId = $guest->id;
+
         $guest->delete();
+
+        AuditLogger::record('guest.deleted', 'Removed a guest from "'.$eventTitle.'".', 'Guest', $guestId);
 
         return response()->noContent();
     }
@@ -180,6 +190,14 @@ class GuestController extends Controller
 
         $result = $importer->apply($event, $data['rows']);
 
+        AuditLogger::record(
+            'guests.imported',
+            'Applied a guest import to "'.$event->title.'".',
+            'Event',
+            $event->id,
+            ['created' => $result['created'] ?? null, 'updated' => $result['updated'] ?? null, 'skipped' => $result['skipped'] ?? null]
+        );
+
         return response()->json($result);
     }
 
@@ -194,6 +212,8 @@ class GuestController extends Controller
             'confirmation_status' => ['nullable', 'string', Rule::in(config('eclat.confirmation_statuses'))],
             'table_number' => ['nullable', 'integer', 'min:1'],
         ]);
+
+        AuditLogger::record('guests.exported', 'Exported the guest list of "'.$event->title.'".', 'Event', $event->id);
 
         $spreadsheet = $exporter->export($event, $filters);
         $filename = $exporter->filename($event);
@@ -266,6 +286,14 @@ class GuestController extends Controller
                 'message' => $result['error'] ?? 'The invitation could not be sent.',
             ], 502);
         }
+
+        AuditLogger::record(
+            'guest.invitation_sent',
+            'Sent an invitation for "'.$event->title.'".',
+            'Guest',
+            $guest->id,
+            ['channel' => $data['channel']]
+        );
 
         return response()->json([
             'guest' => new GuestResource($guest->refresh()),

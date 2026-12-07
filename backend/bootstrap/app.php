@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureSuperAdmin;
@@ -9,9 +10,13 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -31,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         if ($trustedProxies !== null && $trustedProxies !== '') {
             $middleware->trustProxies(at: $trustedProxies);
         }
+        $middleware->append(AssignRequestId::class);
         $middleware->append(SecurityHeaders::class);
         $middleware->statefulApi();
         $middleware->api(prepend: [ForceJsonResponse::class]);
@@ -62,5 +68,37 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return null;
+        });
+
+        // Unexpected failures on the API must not leak internals. HTTP-shaped
+        // exceptions keep their status and message; everything else collapses
+        // to a generic 500 that can be correlated through X-Request-Id.
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            if (! $request->is('api/*') || config('app.debug')) {
+                return null;
+            }
+
+            if ($exception instanceof ValidationException
+                || $exception instanceof AuthenticationException
+                || $exception instanceof HttpResponseException
+                || $exception instanceof HttpExceptionInterface) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => 'Server error.',
+                'request_id' => $request->attributes->get('request_id'),
+            ], 500);
+        });
+
+        // Error responses bypass the AssignRequestId middleware's return path.
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
+            $requestId = $request->attributes->get('request_id');
+
+            if (is_string($requestId) && $requestId !== '') {
+                $response->headers->set('X-Request-Id', $requestId);
+            }
+
+            return $response;
         });
     })->create();

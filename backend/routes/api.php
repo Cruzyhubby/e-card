@@ -46,9 +46,10 @@ Route::get('/templates/{template}/file', [TemplateController::class, 'file'])
 Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::post('/auth/logout-all', [AuthController::class, 'logoutAll'])->middleware('throttle:6,1');
     Route::post('/auth/profile', [AuthController::class, 'updateProfile'])->middleware('throttle:12,1');
     Route::patch('/auth/account', [AuthController::class, 'updateAccount'])->middleware('throttle:12,1');
-    Route::post('/auth/password', [AuthController::class, 'changePassword']);
+    Route::post('/auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:6,1');
 
     Route::middleware('password.changed')->group(function (): void {
         Route::get('/auth/two-factor', [TwoFactorController::class, 'status'])->middleware('throttle:30,1');

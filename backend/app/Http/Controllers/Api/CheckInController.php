@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\VerifyTokenRequest;
 use App\Http\Resources\CheckInLogResource;
 use App\Http\Resources\EventResource;
+use App\Http\Resources\GateGuestResource;
 use App\Http\Resources\GuestResource;
 use App\Models\CheckInLog;
 use App\Models\Event;
 use App\Models\Guest;
+use App\Models\User;
 use App\Models\UsherSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -105,7 +108,7 @@ class CheckInController extends Controller
                     'message' => $event->phase === 'draft'
                         ? 'This event has not started yet.'
                         : 'This event has ended.',
-                    'guest' => new GuestResource($guest),
+                    'guest' => $this->guestPayload($guest, $user),
                     'event' => new EventResource($event->loadGuestStats()),
                     'table_number' => $guest->table_number,
                     'checked_in_at' => null,
@@ -118,7 +121,7 @@ class CheckInController extends Controller
                 return [
                     'status' => 'DENIED',
                     'message' => 'Invalid or cancelled pass.',
-                    'guest' => new GuestResource($guest),
+                    'guest' => $this->guestPayload($guest, $user),
                     'event' => new EventResource($event->loadGuestStats()),
                     'table_number' => $guest->table_number,
                     'checked_in_at' => null,
@@ -135,7 +138,7 @@ class CheckInController extends Controller
                     'message' => $checkedInAt !== null
                         ? 'Already checked in at '.$checkedInAt->format('H:i').'.'
                         : 'Already checked in.',
-                    'guest' => new GuestResource($guest),
+                    'guest' => $this->guestPayload($guest, $user),
                     'event' => new EventResource($event->loadGuestStats()),
                     'table_number' => $guest->table_number,
                     'checked_in_at' => $checkedInAt?->toIso8601String(),
@@ -160,7 +163,7 @@ class CheckInController extends Controller
             return [
                 'status' => 'VALID',
                 'message' => $message,
-                'guest' => new GuestResource($guest),
+                'guest' => $this->guestPayload($guest, $user),
                 'event' => new EventResource($event->loadGuestStats()),
                 'table_number' => $guest->table_number,
                 'checked_in_at' => $checkedInAt->toIso8601String(),
@@ -168,6 +171,13 @@ class CheckInController extends Controller
         });
 
         return response()->json($outcome);
+    }
+
+    private function guestPayload(Guest $guest, ?User $user): JsonResource
+    {
+        return $user !== null && $user->isUsher()
+            ? new GateGuestResource($guest)
+            : new GuestResource($guest);
     }
 
     public function index(Request $request, Event $event): JsonResponse

@@ -194,6 +194,9 @@ The person operating a shared gate account identifies themselves for this shift:
 ### POST `/api/auth/logout` (auth)
 Deletes the bearer token used for the request. Response `204`; reusing that token afterwards returns `401`. The scanner app also removes the token from SecureStore.
 
+### POST `/api/auth/logout-all` (auth)
+Revokes every bearer token on the account and ends any open gate session. Response `204`. Use after a lost device or suspected token theft; the call is throttled to 6/min and written to the audit log.
+
 ### Two-factor authentication (auth, console roles)
 Organizer and super-admin accounts enroll from **Settings → Two-factor authentication** (or the account page). Secrets and recovery codes are encrypted at rest with `APP_KEY` and never returned again after enrollment.
 
@@ -399,6 +402,10 @@ Response `200` (validation outcome, never an exception for a bad token):
 }
 ```
 `status`: `VALID` (first successful scan, guest marked checked-in atomically), `ALREADY_CHECKED_IN` (duplicate scan, no state change), `DENIED` (unknown/cancelled/foreign-event token — logged with `validation_status: denied`). Every scan writes a `check_in_logs` row with the acting usher, gate device, attempted token, the `usher_session_id` of the shift, and a snapshot of the operator (name, phone, e-mail) who identified themselves at that gate.
+
+For usher sessions the embedded `guest` is a minimal gate record — `id`, `name`, `table_number`, `seat_number`, `is_vip`, `card_type`, `attendees_count`, `ticket_number`, `status`, `checked_in_at` — and never includes phone, e-mail, notes, the stored QR credential, or the invitation URL. Organizers checking in from the console still receive the full `Guest` record for their own events.
+
+Every API response carries `X-Request-Id`; unexpected failures return `{ "message": "Server error.", "request_id": "…" }` and never expose stack traces in production. API responses are sent with `Cache-Control: no-store, private` and `X-Robots-Tag: noindex, nofollow`.
 
 ### GET `/api/events/{event}/check-ins` (auth)
 Query (optional): `status` (`valid|already_checked_in|denied`), `limit` (default 100, max 500).

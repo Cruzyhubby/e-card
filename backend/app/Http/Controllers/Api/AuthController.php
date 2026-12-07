@@ -358,6 +358,29 @@ class AuthController extends Controller
         return response()->noContent();
     }
 
+    public function logoutAll(Request $request): Response
+    {
+        $user = $request->user();
+
+        UsherSession::query()
+            ->where('user_id', $user->id)
+            ->whereNull('ended_at')
+            ->update(['ended_at' => now()]);
+
+        $user->tokens()->delete();
+
+        AuditLogger::record(
+            'auth.logout_all',
+            $user->name.' signed out of every device.',
+            'User',
+            $user->id,
+            [],
+            $user
+        );
+
+        return response()->noContent();
+    }
+
     private function currentUsherSession(Request $request, User $user): ?UsherSession
     {
         $token = $request->user()?->currentAccessToken();
