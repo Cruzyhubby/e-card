@@ -71,7 +71,8 @@ class PlatformController extends Controller
                 'driver' => $settings->get('messaging.driver'),
                 'whatsapp_configured' => $settings->get('whatsapp.token') !== ''
                     && $settings->get('whatsapp.phone_number_id') !== '',
-                'smtp_configured' => $settings->get('mail.host') !== '',
+                'smtp_configured' => $settings->get('mail.host') !== ''
+                    || $settings->get('mail.relay_url') !== '',
             ],
             'recent_events' => $recentEvents,
             'recent_audit' => $recentAudit,

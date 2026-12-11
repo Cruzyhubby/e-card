@@ -173,6 +173,21 @@ class PlatformSettings
             'type' => 'text',
             'default' => 'Fahari Creative',
         ],
+        'mail.relay_url' => [
+            'group' => 'Gmail relay',
+            'label' => 'Apps Script web app URL',
+            'type' => 'text',
+            'default' => '',
+            'hint' => 'HTTPS relay for hosts that block SMTP (e.g. Render free). Takes priority over SMTP when set.',
+        ],
+        'mail.relay_secret' => [
+            'group' => 'Gmail relay',
+            'label' => 'Relay secret',
+            'type' => 'password',
+            'secret' => true,
+            'default' => '',
+            'hint' => 'Must match the SECRET constant inside the Apps Script.',
+        ],
     ];
 
     /**

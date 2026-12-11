@@ -35,6 +35,7 @@ const GROUP_ICONS = {
   'SMS gateway': Smartphone,
   'Kilakona SMS': Smartphone,
   'Email SMTP': Mail,
+  'Gmail relay': Mail,
 };
 
 const GROUP_TONES = {
@@ -45,6 +46,7 @@ const GROUP_TONES = {
   'SMS gateway': 'text-gold border-gold/20 bg-gold/10',
   'Kilakona SMS': 'text-gold border-gold/20 bg-gold/10',
   'Email SMTP': 'text-sky-300 border-sky-400/20 bg-sky-500/10',
+  'Gmail relay': 'text-sky-300 border-sky-400/20 bg-sky-500/10',
 };
 
 const PROVIDER_LABELS = {

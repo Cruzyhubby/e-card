@@ -28,7 +28,9 @@
         <tr>
             <td style="padding:0 24px;">
                 <div style="border-radius:14px;overflow:hidden;">
-                    @if ($ecardPng)
+                    @if ($ecardCid)
+                        <img src="cid:{{ $ecardCid }}" alt="{{ $event->title }} invitation card for {{ $guest->name }}" width="480" style="display:block;width:100%;height:auto;">
+                    @elseif ($ecardPng)
                         <img src="{{ $message->embedData($ecardPng, 'invitation-card.png', 'image/png') }}" alt="{{ $event->title }} invitation card for {{ $guest->name }}" width="480" style="display:block;width:100%;height:auto;">
                     @else
                         {!! $ecardSvg !!}

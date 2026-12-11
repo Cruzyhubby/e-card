@@ -335,9 +335,29 @@ class MessagingService
     private function deliverEmail(Event $event, Guest $guest, string $recipient, string $message): ?string
     {
         $driver = $this->driver();
+
+        if ($driver !== 'live') {
+            Log::info('Email invitation dispatched through the log driver.', [
+                'event_id' => $event->id,
+                'guest_id' => $guest->id,
+                'to' => $recipient,
+                'message' => $message,
+            ]);
+
+            return null;
+        }
+
+        // Hosts such as Render's free tier block outbound SMTP, so the
+        // Apps Script relay (plain HTTPS) takes priority when configured.
+        $relayUrl = $this->platformValue('mail.relay_url', '');
+
+        if ($relayUrl !== '') {
+            return $this->deliverGmailRelay($event, $guest, $recipient, $message, $relayUrl);
+        }
+
         $host = $this->platformValue('mail.host', '');
 
-        if ($driver !== 'live' || ($host === '' && config('mail.default') === 'log')) {
+        if ($host === '' && config('mail.default') === 'log') {
             Log::info('Email invitation dispatched through the log driver.', [
                 'event_id' => $event->id,
                 'guest_id' => $guest->id,
@@ -379,6 +399,56 @@ class MessagingService
         return null;
     }
 
+    /**
+     * Deliver through the Google Apps Script relay (HTTPS), used when the
+     * hosting provider blocks outbound SMTP ports.
+     */
+    private function deliverGmailRelay(Event $event, Guest $guest, string $recipient, string $message, string $relayUrl): ?string
+    {
+        $secret = (string) $this->settings->get('mail.relay_secret', '');
+
+        if (trim($secret) === '') {
+            throw new RuntimeException('Gmail relay secret is not configured.');
+        }
+
+        $cid = 'fahari-card';
+
+        try {
+            $png = $this->ecards->cardPng($guest, $event, 720);
+        } catch (Throwable $exception) {
+            throw new RuntimeException('E-card PNG conversion failed for the email relay.', 0, $exception);
+        }
+
+        // The mailable renders with a cid: image placeholder; the script
+        // attaches the PNG as an inline image under that same cid.
+        $html = (new InvitationMail($event, $guest, $message, null, null, $cid))->render();
+
+        $response = Http::acceptJson()
+            ->timeout(45)
+            ->post($relayUrl, [
+                'secret' => $secret,
+                'to' => $recipient,
+                'subject' => 'You are invited to '.$event->title,
+                'name' => $this->platformValue('mail.from_name', 'Fahari Creative'),
+                'html' => $html,
+                'text' => $message."\n\nOpen your invitation: ".$guest->invitation_url,
+                'cid' => $cid,
+                'card' => base64_encode($png),
+            ]);
+
+        $payload = $response->json();
+
+        if ($response->failed() || ! is_array($payload) || ($payload['ok'] ?? false) !== true) {
+            $detail = is_array($payload) && isset($payload['error']) && is_scalar($payload['error'])
+                ? (string) $payload['error']
+                : mb_substr((string) $response->body(), 0, 300);
+
+            throw new RuntimeException('Gmail relay error: '.$detail);
+        }
+
+        return null;
+    }
+
     private function driver(): string
     {
         return $this->settings->has('messaging.driver')
@@ -399,6 +469,10 @@ class MessagingService
 
         // Tolerate hosts pasted as URLs, e.g. "https://smtp.gmail.com/".
         $host = rtrim((string) preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', trim($host)), '/');
+
+        // Fail fast when an SMTP port is unreachable instead of hanging
+        // a minute per guest (e.g. blocked ports on free hosting).
+        @ini_set('default_socket_timeout', '15');
 
         Config::set('mail.default', 'smtp');
         Config::set('mail.mailers.smtp.host', $host);

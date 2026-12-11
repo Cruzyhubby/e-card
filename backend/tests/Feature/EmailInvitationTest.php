@@ -10,7 +10,9 @@ use App\Services\EcardRendererService;
 use App\Services\MessagingService;
 use App\Services\PlatformSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use RuntimeException;
@@ -80,6 +82,73 @@ class EmailInvitationTest extends TestCase
         $this->assertStringContainsString('data:image/png;base64,', $html);
         $this->assertStringContainsString('Gala Night invitation card for Chiamaka Balogun', $html);
         $this->assertStringNotContainsString('<svg', $html);
+    }
+
+    public function test_the_gmail_relay_sends_the_html_card_over_https(): void
+    {
+        $event = $this->event();
+        $guest = $this->guest($event);
+        $this->liveEmailSettings();
+        app(PlatformSettings::class)->update([
+            'mail.relay_url' => 'https://script.google.com/macros/s/test-deployment/exec',
+            'mail.relay_secret' => 'relay-secret',
+        ]);
+
+        $png = $this->tinyPng();
+        $renderer = Mockery::mock(EcardRendererService::class);
+        $renderer->shouldReceive('cardPng')->once()->andReturn($png);
+        $this->app->instance(EcardRendererService::class, $renderer);
+
+        Mail::fake();
+        Http::fake([
+            'script.google.com/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $result = app(MessagingService::class)->sendToGuest($event, $guest, 'email');
+
+        $this->assertTrue($result['sent']);
+        $this->assertSame('sent', $guest->refresh()->status);
+
+        // The relay takes priority over SMTP while its URL is configured.
+        Mail::assertNothingSent();
+
+        Http::assertSent(function (Request $request) use ($png) {
+            $data = $request->data();
+
+            return str_contains($request->url(), 'script.google.com/macros/s/test-deployment/exec')
+                && $data['secret'] === 'relay-secret'
+                && $data['to'] === 'guest@example.com'
+                && $data['subject'] === 'You are invited to Gala Night'
+                && $data['cid'] === 'fahari-card'
+                && str_contains($data['html'], 'cid:fahari-card')
+                && base64_decode($data['card'], true) === $png;
+        });
+    }
+
+    public function test_a_relay_error_surfaces_and_leaves_the_guest_pending(): void
+    {
+        $event = $this->event();
+        $guest = $this->guest($event);
+        $this->liveEmailSettings();
+        app(PlatformSettings::class)->update([
+            'mail.relay_url' => 'https://script.google.com/macros/s/test-deployment/exec',
+            'mail.relay_secret' => 'relay-secret',
+        ]);
+
+        $renderer = Mockery::mock(EcardRendererService::class);
+        $renderer->shouldReceive('cardPng')->once()->andReturn($this->tinyPng());
+        $this->app->instance(EcardRendererService::class, $renderer);
+
+        Http::fake([
+            'script.google.com/*' => Http::response(['ok' => false, 'error' => 'quota exceeded'], 200),
+        ]);
+
+        $result = app(MessagingService::class)->sendToGuest($event, $guest, 'email');
+
+        $this->assertFalse($result['sent']);
+        $this->assertStringContainsString('Gmail relay error', (string) $result['error']);
+        $this->assertStringContainsString('quota exceeded', (string) $result['error']);
+        $this->assertSame('pending', $guest->refresh()->status);
     }
 
     public function test_the_log_driver_never_sends_email(): void
