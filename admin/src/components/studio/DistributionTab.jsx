@@ -394,11 +394,12 @@ export default function DistributionTab({ event, guests, onChanged }) {
           </div>
         ) : (
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-ink-900 shadow-card">
-            <div className="flex items-center gap-1.5 border-b border-white/[0.06] bg-white/[0.03] px-4 py-2.5">
-              <span className="h-2 w-2 rounded-full bg-rose-400/70" />
-              <span className="h-2 w-2 rounded-full bg-amber-400/70" />
-              <span className="h-2 w-2 rounded-full bg-emerald-400/70" />
-              <span className="ml-2 text-[10px] text-slate-500">Invitation preview</span>
+            <div className="flex items-center gap-2 border-b border-gold/25 bg-[#152B22] px-4 py-2.5">
+              <span className="flex h-5 w-5 items-center justify-center rounded bg-gold/20 text-[9px] font-bold text-gold">
+                F
+              </span>
+              <span className="text-[10px] font-semibold text-slate-300">Fahari Creative</span>
+              <span className="ml-auto text-[9px] uppercase tracking-wide text-slate-500">Email preview</span>
             </div>
             <div className="space-y-3 p-5">
               <div className="flex items-center gap-3 border-b border-white/[0.06] pb-3">
@@ -415,6 +416,10 @@ export default function DistributionTab({ event, guests, onChanged }) {
                 {fillTemplate(EMAIL_SUBJECT, previewGuest, event)}
               </p>
               <p className="whitespace-pre-line break-words text-[11px] leading-relaxed text-slate-300">{preview}</p>
+              <div className="mx-auto w-[62%] max-w-[220px]">
+                <EcardPreview event={event} guest={previewGuest} artworkUrl={artworkUrl} />
+              </div>
+              <p className="text-center text-[8px] text-slate-600">Invitation card · embedded PNG</p>
               <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
                 <span className="rounded-md bg-white p-1">
                   <FauxQr
@@ -427,7 +432,7 @@ export default function DistributionTab({ event, guests, onChanged }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[11px] font-semibold text-slate-200">Scan to download your e-card</p>
                   <p className="text-[9px] text-slate-500">
-                    {event.title} · e-card.svg · 480 × 680
+                    {event.title} · personal invitation link
                   </p>
                 </div>
                 <span className="rounded bg-sky-500/15 px-2 py-1 text-[9px] font-semibold text-sky-300">QR</span>

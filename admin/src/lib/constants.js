@@ -227,7 +227,7 @@ export const DEFAULT_MESSAGES = {
     "Dear {guest_name},\n\nIt would be our honour to have you at {event_title}.\n\nYour seat is reserved at Table {table_number} and your ticket no. is {ticket_number}. Kindly present the QR pass attached to this invitation at the entrance.\n\nView your e-card: {qr_link}\n\nWarm regards,\nThe Host",
 };
 
-export const EMAIL_SUBJECT = 'Your invitation to {event_title}';
+export const EMAIL_SUBJECT = 'You are invited to {event_title}';
 
 export const ROLE_LABELS = {
   super_admin: 'Super admin',
