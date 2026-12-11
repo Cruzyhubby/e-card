@@ -397,6 +397,9 @@ class MessagingService
     {
         $encryption = (string) $this->settings->get('mail.encryption', 'tls');
 
+        // Tolerate hosts pasted as URLs, e.g. "https://smtp.gmail.com/".
+        $host = rtrim((string) preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', trim($host)), '/');
+
         Config::set('mail.default', 'smtp');
         Config::set('mail.mailers.smtp.host', $host);
         Config::set('mail.mailers.smtp.port', (int) $this->settings->get('mail.port', 587));
