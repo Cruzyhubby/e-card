@@ -18,7 +18,8 @@ class InvitationMail extends Mailable
         public Event $event,
         public Guest $guest,
         public string $invitationMessage,
-        public string $ecardSvg,
+        public ?string $ecardPng = null,
+        public ?string $ecardSvg = null,
     ) {
     }
 

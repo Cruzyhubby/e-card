@@ -39,6 +39,10 @@ class MessagingService
             $query->where('status', 'pending');
         }
 
+        // SMTP delivery is synchronous; give large lists room beyond PHP's
+        // default 30-second execution limit.
+        @set_time_limit(0);
+
         $sent = 0;
         $skipped = 0;
         $failed = 0;
@@ -348,11 +352,28 @@ class MessagingService
             $this->applySmtpSettings($host);
         }
 
+        $png = null;
+        $svg = null;
+
+        try {
+            // Email clients (Gmail included) drop inline SVG, so send the
+            // same PNG card the WhatsApp channel uses.
+            $png = $this->ecards->cardPng($guest, $event);
+        } catch (Throwable $exception) {
+            Log::warning('E-card PNG unavailable for the email invitation; falling back to SVG.', [
+                'guest_id' => $guest->id,
+                'event_id' => $event->id,
+                'error' => $exception->getMessage(),
+            ]);
+            $svg = $this->ecards->render($guest, $event);
+        }
+
         Mail::to($recipient)->send(new InvitationMail(
             $event,
             $guest,
             $message,
-            $this->ecards->render($guest, $event),
+            $png,
+            $svg,
         ));
 
         return null;
