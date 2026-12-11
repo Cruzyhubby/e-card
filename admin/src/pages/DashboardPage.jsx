@@ -16,6 +16,7 @@ import {
 import DashboardHero from '../components/dashboard/DashboardHero';
 import EventCard from '../components/events/EventCard';
 import EventFormModal from '../components/events/EventFormModal';
+import { SmsBalancePill } from '../components/SmsBalanceCard';
 import Badge from '../components/ui/Badge';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import EmptyState from '../components/ui/EmptyState';
@@ -149,16 +150,19 @@ export default function DashboardPage() {
           { icon: CheckCircle2, label: 'Live check-ins' },
         ]}
         actions={
-          <>
-            <button type="button" onClick={() => navigate('/ushers')} className="btn-secondary">
-              <ScanLine className="h-4 w-4 text-accent-300" />
-              Gate accounts
-            </button>
-            <button type="button" onClick={openCreate} className="btn-primary">
-              <Plus className="h-4 w-4" />
-              New event
-            </button>
-          </>
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            <SmsBalancePill />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => navigate('/ushers')} className="btn-secondary">
+                <ScanLine className="h-4 w-4 text-accent-300" />
+                Gate accounts
+              </button>
+              <button type="button" onClick={openCreate} className="btn-primary">
+                <Plus className="h-4 w-4" />
+                New event
+              </button>
+            </div>
+          </div>
         }
       />
 

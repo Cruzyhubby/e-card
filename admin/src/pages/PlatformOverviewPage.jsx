@@ -15,6 +15,7 @@ import {
   ScrollText,
 } from 'lucide-react';
 import DashboardHero, { todayLabel } from '../components/dashboard/DashboardHero';
+import { SmsBalancePill } from '../components/SmsBalanceCard';
 import Badge from '../components/ui/Badge';
 import { SkeletonCard } from '../components/ui/Skeleton';
 import StatCard from '../components/ui/StatCard';
@@ -102,21 +103,24 @@ export default function PlatformOverviewPage() {
           { icon: SlidersHorizontal, label: 'Platform settings' },
         ]}
         actions={
-          <>
-            <button
-              type="button"
-              onClick={refresh}
-              className="btn-secondary"
-              disabled={loading || refreshing}
-            >
-              <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
-              Refresh
-            </button>
-            <Link to="/organizers" className="btn-primary">
-              <Users className="h-4 w-4" />
-              Manage organizers
-            </Link>
-          </>
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            <SmsBalancePill />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={refresh}
+                className="btn-secondary"
+                disabled={loading || refreshing}
+              >
+                <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
+                Refresh
+              </button>
+              <Link to="/organizers" className="btn-primary">
+                <Users className="h-4 w-4" />
+                Manage organizers
+              </Link>
+            </div>
+          </div>
         }
       />
 

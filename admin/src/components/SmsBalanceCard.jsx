@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Smartphone } from 'lucide-react';
 import Badge from './ui/Badge';
 import { api } from '../lib/api';
-import { cn } from '../lib/utils';
+import { cn, formatNumber } from '../lib/utils';
 
-export default function SmsBalanceCard({ className }) {
+function useSmsBalance() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
-  const load = useCallback(async (fresh = false) => {
+  const refresh = useCallback(async (fresh = false) => {
     setLoading(true);
     setError('');
     try {
@@ -24,11 +24,52 @@ export default function SmsBalanceCard({ className }) {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    refresh();
+  }, [refresh]);
 
   const ready = Boolean(data?.ok) && typeof data?.total_sms === 'number';
-  const remaining = ready ? data.total_sms : null;
+
+  return { loading, data, error, ready, remaining: ready ? data.total_sms : null, refresh };
+}
+
+export function SmsBalancePill({ className }) {
+  const { loading, data, error, ready, remaining, refresh } = useSmsBalance();
+
+  return (
+    <button
+      type="button"
+      onClick={() => refresh(true)}
+      disabled={loading}
+      title={error || data?.message || 'Kilakona SMS balance — click to refresh'}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition disabled:opacity-60',
+        ready && remaining > 0
+          ? 'border-gold/25 bg-gold/[0.08] text-gold hover:border-gold/40'
+          : ready
+            ? 'border-amber-400/25 bg-amber-500/10 text-amber-200 hover:border-amber-400/40'
+            : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/[0.14] hover:text-slate-200',
+        className,
+      )}
+    >
+      <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+      {loading && !data ? (
+        'Checking SMS…'
+      ) : ready ? (
+        <>
+          <span className="text-[13px] font-bold text-white">{formatNumber(remaining)}</span>
+          {remaining > 0 ? 'SMS left' : 'SMS left · top up'}
+        </>
+      ) : (
+        'SMS balance n/a'
+      )}
+      <RefreshCw className={cn('h-3 w-3 opacity-60', loading && 'animate-spin')} aria-hidden="true" />
+    </button>
+  );
+}
+
+export default function SmsBalanceCard({ className }) {
+  const { loading, data, error, ready, remaining, refresh } = useSmsBalance();
+
   const updated = data?.fetched_at
     ? new Date(data.fetched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : null;
@@ -47,7 +88,7 @@ export default function SmsBalanceCard({ className }) {
         </div>
         <button
           type="button"
-          onClick={() => load(true)}
+          onClick={() => refresh(true)}
           disabled={loading}
           aria-label="Refresh SMS balance"
           className="shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 text-slate-400 transition hover:border-white/[0.14] hover:text-white disabled:opacity-50"
@@ -63,7 +104,7 @@ export default function SmsBalanceCard({ className }) {
           <>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <p className="text-[34px] font-bold leading-none tracking-[-0.03em] text-white">
-                {new Intl.NumberFormat('en-US').format(remaining)}
+                {formatNumber(remaining)}
               </p>
               <Badge tone={remaining > 0 ? 'emerald' : 'rose'} dot>
                 {remaining > 0 ? 'SMS available' : 'Empty'}
@@ -71,7 +112,7 @@ export default function SmsBalanceCard({ className }) {
             </div>
             <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
               {remaining > 0
-                ? `Enough for about ${new Intl.NumberFormat('en-US').format(remaining)} one-page invitations.`
+                ? `Enough for about ${formatNumber(remaining)} one-page invitations.`
                 : 'Top up with Kilakona before sending invitations by SMS.'}
               {updated ? ` Updated ${updated}.` : ''}
             </p>
