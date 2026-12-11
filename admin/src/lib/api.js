@@ -140,6 +140,10 @@ export const api = {
     update: (settings) => request('/preferences', { method: 'PUT', body: { settings } }),
   },
 
+  messaging: {
+    smsBalance: (fresh = false) => request(`/messaging/sms/balance${fresh ? '?fresh=1' : ''}`),
+  },
+
   events: {
     list: () => unwrap(request('/events')),
     get: (eventId) => request(`/events/${eventId}`),

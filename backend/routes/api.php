@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\OrganizerPreferencesController;
 use App\Http\Controllers\Api\OrganizerUsherController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SmsController;
 use App\Http\Controllers\Api\TemplateController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Controllers\Api\UsherShiftController;
@@ -70,6 +71,8 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
 
         Route::get('/preferences', [OrganizerPreferencesController::class, 'show']);
         Route::put('/preferences', [OrganizerPreferencesController::class, 'update']);
+
+        Route::get('/messaging/sms/balance', [SmsController::class, 'balance'])->middleware('throttle:30,1');
 
         Route::get('/events', [EventController::class, 'index']);
         Route::post('/events', [EventController::class, 'store']);

@@ -21,6 +21,7 @@ import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
 import { Field, Input, Select } from '../components/ui/Field';
 import { PageLoader } from '../components/ui/Skeleton';
+import SmsBalanceCard from '../components/SmsBalanceCard';
 import WhatsAppApiPanel from '../components/platform/WhatsAppApiPanel';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
@@ -485,6 +486,8 @@ export default function PlatformSettingsPage() {
         </div>
 
         <div className="space-y-5">
+          <SmsBalanceCard />
+
           <section className="panel p-5">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Provider readiness</p>
             <div className="mt-3 space-y-2.5">

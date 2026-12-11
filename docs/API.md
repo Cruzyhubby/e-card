@@ -330,6 +330,14 @@ Downloads the CSV import template with the accepted headers.
 ### POST `/api/guests/{guest}/send` (auth)
 Body: `{ "channel": "whatsapp" | "sms" | "email" }`. Response `200`: `{ "guest": Guest, "message": "Hi Ada, you're invited to ..." }`. SMS uses Kilakona (`api_key` and `api_secret` headers, `senderId` + `contacts` body) and WhatsApp uses Meta Cloud API, both configured in platform settings. The log driver records deliveries without contacting a provider.
 
+### GET `/api/messaging/sms/balance` (auth, organizer or super admin)
+Reads the Kilakona account balance with the stored `sms.api_key` and `sms.api_secret`; credentials never leave the server. Cached for 60 seconds; append `?fresh=1` to force a live check. Response `200`:
+```json
+{ "configured": true, "provider": "kilakona", "ok": true, "total_sms": 321,
+  "fetched_at": "2026-12-11T10:00:00+03:00", "message": "Balance loaded." }
+```
+When `sms.provider` is `log` or credentials are missing, `configured` is `false` and `ok` is `false`. Gateway failures return `200` with `ok: false` and a safe message so the UI can show the state without breaking.
+
 ## E-cards & public invitations
 
 ### GET `/api/invitations/{qr_token}` (public)

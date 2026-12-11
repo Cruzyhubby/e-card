@@ -106,6 +106,13 @@ class PlatformSettings
             'type' => 'text',
             'default' => '/api/v1/vendor/message/send',
         ],
+        'sms.balance_path' => [
+            'group' => 'Kilakona SMS',
+            'label' => 'Balance endpoint path',
+            'type' => 'text',
+            'default' => '/api/v1/vendor/message/balance',
+            'hint' => 'Read-only endpoint used to show the remaining SMS balance to organizers.',
+        ],
         'sms.api_key' => [
             'group' => 'Kilakona SMS',
             'label' => 'API key',

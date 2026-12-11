@@ -11,6 +11,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import TwoFactorCard from '../components/TwoFactorCard';
+import SmsBalanceCard from '../components/SmsBalanceCard';
 import Badge from '../components/ui/Badge';
 import { Field, Input, Select, Toggle } from '../components/ui/Field';
 import { useAuth } from '../context/AuthContext';
@@ -395,6 +396,8 @@ export default function SettingsPage() {
           </section>
 
           <TwoFactorCard />
+
+          <SmsBalanceCard />
 
           <Section
             icon={ShieldCheck}

@@ -30,6 +30,7 @@ return [
         'provider' => env('SMS_PROVIDER', 'kilakona'),
         'base_url' => env('KILAKONA_BASE_URL', 'https://messaging.kilakona.co.tz'),
         'send_path' => env('KILAKONA_SEND_PATH', '/api/v1/vendor/message/send'),
+        'balance_path' => env('KILAKONA_BALANCE_PATH', '/api/v1/vendor/message/balance'),
         'api_key' => env('KILAKONA_API_KEY'),
         'api_secret' => env('KILAKONA_API_SECRET'),
         'sender_id' => env('KILAKONA_SENDER_ID'),
