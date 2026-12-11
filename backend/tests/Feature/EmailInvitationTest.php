@@ -173,6 +173,26 @@ class EmailInvitationTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_a_blocked_host_still_allows_smtp_on_port_2525(): void
+    {
+        $event = $this->event();
+        $guest = $this->guest($event);
+        $this->liveEmailSettings();
+        app(PlatformSettings::class)->update(['mail.port' => 2525]);
+        config(['eclat.smtp_blocked' => true]);
+
+        $renderer = Mockery::mock(EcardRendererService::class);
+        $renderer->shouldReceive('cardPng')->once()->andReturn($this->tinyPng());
+        $this->app->instance(EcardRendererService::class, $renderer);
+
+        Mail::fake();
+
+        $result = app(MessagingService::class)->sendToGuest($event, $guest, 'email');
+
+        $this->assertTrue($result['sent']);
+        Mail::assertSent(InvitationMail::class);
+    }
+
     public function test_the_log_driver_never_sends_email(): void
     {
         $event = $this->event();

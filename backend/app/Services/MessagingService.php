@@ -369,10 +369,13 @@ class MessagingService
         }
 
         if ($host !== '') {
-            // Hosts such as Render free cannot open SMTP ports at all. Without
-            // this guard each guest waits for a socket timeout before failing.
-            if (config('eclat.smtp_blocked')) {
-                throw new RuntimeException('This host blocks outbound SMTP, so email cannot be sent directly. Add the Gmail relay URL and secret in Platform settings → Gmail relay, then try again.');
+            // Hosts such as Render free cannot open the standard SMTP ports
+            // (25/465/587). Fail fast for those, but still allow providers
+            // that publish an alternate port such as 2525.
+            $port = (int) $this->settings->get('mail.port', 587);
+
+            if (config('eclat.smtp_blocked') && in_array($port, [25, 465, 587], true)) {
+                throw new RuntimeException('This host blocks outbound SMTP ports 25, 465 and 587, so email cannot be sent directly. Use an SMTP provider on port 2525, or add the Gmail relay URL and secret in Platform settings → Gmail relay.');
             }
 
             $this->applySmtpSettings($host);
