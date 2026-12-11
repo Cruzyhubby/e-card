@@ -151,6 +151,28 @@ class EmailInvitationTest extends TestCase
         $this->assertSame('pending', $guest->refresh()->status);
     }
 
+    public function test_a_host_that_blocks_smtp_fails_fast_and_points_to_the_relay(): void
+    {
+        $event = $this->event();
+        $guest = $this->guest($event);
+        $this->liveEmailSettings();
+        config(['eclat.smtp_blocked' => true]);
+
+        $renderer = Mockery::mock(EcardRendererService::class);
+        $renderer->shouldNotReceive('cardPng');
+        $this->app->instance(EcardRendererService::class, $renderer);
+
+        Mail::fake();
+
+        $result = app(MessagingService::class)->sendToGuest($event, $guest, 'email');
+
+        $this->assertFalse($result['sent']);
+        $this->assertStringContainsString('blocks outbound SMTP', (string) $result['error']);
+        $this->assertStringContainsString('Gmail relay', (string) $result['error']);
+        $this->assertSame('pending', $guest->refresh()->status);
+        Mail::assertNothingSent();
+    }
+
     public function test_the_log_driver_never_sends_email(): void
     {
         $event = $this->event();

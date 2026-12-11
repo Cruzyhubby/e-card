@@ -125,6 +125,12 @@ return [
 
     'messaging_driver' => env('ECLAT_MESSAGING_DRIVER', 'log'),
 
+    // Render's free tier blocks outbound SMTP ports, so direct SMTP would
+    // hang until the timeout. Fail fast with guidance instead. Set
+    // SMTP_BLOCKED=true on other hosts with the same restriction.
+    'smtp_blocked' => filter_var(env('RENDER', false), FILTER_VALIDATE_BOOLEAN)
+        || filter_var(env('SMTP_BLOCKED', false), FILTER_VALIDATE_BOOLEAN),
+
     'message_templates' => [
         'whatsapp' => 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. Ticket no: {ticket_number}. View your personal e-card and QR pass: {qr_link}',
         'sms' => 'Hello {guest_name}! You are invited to {event_title}. Table: {table_number}. Ticket no: {ticket_number}. E-card: {qr_link}',

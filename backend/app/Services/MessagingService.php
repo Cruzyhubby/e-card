@@ -369,6 +369,12 @@ class MessagingService
         }
 
         if ($host !== '') {
+            // Hosts such as Render free cannot open SMTP ports at all. Without
+            // this guard each guest waits for a socket timeout before failing.
+            if (config('eclat.smtp_blocked')) {
+                throw new RuntimeException('This host blocks outbound SMTP, so email cannot be sent directly. Add the Gmail relay URL and secret in Platform settings → Gmail relay, then try again.');
+            }
+
             $this->applySmtpSettings($host);
         }
 
@@ -480,6 +486,7 @@ class MessagingService
         Config::set('mail.mailers.smtp.username', (string) $this->settings->get('mail.username', ''));
         Config::set('mail.mailers.smtp.password', (string) $this->settings->get('mail.password', ''));
         Config::set('mail.mailers.smtp.encryption', $encryption === 'none' ? null : $encryption);
+        Config::set('mail.mailers.smtp.timeout', 15);
 
         $fromAddress = (string) $this->settings->get('mail.from_address', '');
 
