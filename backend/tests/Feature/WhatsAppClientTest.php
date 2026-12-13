@@ -150,6 +150,52 @@ class WhatsAppClientTest extends TestCase
         $this->assertSame('invalid_token', $result['status']);
     }
 
+    public function test_a_disabled_account_surfaces_a_clear_unavailable_message(): void
+    {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'error' => [
+                    'message' => 'Unsupported post request. Object does not exist or cannot be loaded.',
+                    'code' => 100,
+                    'error_subcode' => 33,
+                    'type' => 'GraphMethodException',
+                    'fbtrace_id' => 'TRACE33',
+                ],
+            ], 400),
+        ]);
+
+        try {
+            $this->client()->uploadMedia('png-bytes');
+            $this->fail('Expected a WhatsAppApiException.');
+        } catch (WhatsAppApiException $exception) {
+            $this->assertSame(100, $exception->apiCode);
+            $this->assertSame(33, $exception->apiSubcode);
+            $this->assertStringContainsString('media upload error', $exception->friendlyMessage());
+            $this->assertStringContainsString('disabled or restricted', $exception->friendlyMessage());
+            $this->assertStringContainsString('TRACE33', $exception->friendlyMessage());
+        }
+    }
+
+    public function test_verify_reports_a_disabled_account(): void
+    {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'error' => [
+                    'message' => 'Unsupported get request. Object cannot be loaded.',
+                    'code' => 100,
+                    'error_subcode' => 33,
+                    'type' => 'GraphMethodException',
+                ],
+            ], 400),
+        ]);
+
+        $result = $this->client()->verify();
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('account_unavailable', $result['status']);
+        $this->assertStringContainsString('disabled or restricted', $result['message']);
+    }
+
     public function test_verify_treats_a_missing_read_permission_as_a_valid_send_token(): void
     {
         Http::fake([

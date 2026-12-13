@@ -74,6 +74,13 @@ class WhatsAppApiException extends RuntimeException
         };
 
         $detail = self::EXPLANATIONS[$this->apiCode ?? 0] ?? $this->getMessage();
+
+        // 100/33 means the Graph object itself cannot be loaded: the WABA or
+        // phone number is disabled/restricted, not that a parameter is wrong.
+        if ($this->apiCode === 100 && $this->apiSubcode === 33) {
+            $detail = 'Meta cannot load this WhatsApp business account or phone number (code 100/33). The account is likely disabled or restricted; check Business Support Home for its status.';
+        }
+
         $detail = rtrim($detail, '.').'.';
 
         if ($this->fbtraceId !== null && $this->fbtraceId !== '') {

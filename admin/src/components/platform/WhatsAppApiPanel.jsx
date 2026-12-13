@@ -31,6 +31,7 @@ const statusLabel = (status) => {
   if (status === 'verified') return 'Verified';
   if (status === 'valid_limited') return 'Send-only token';
   if (status === 'invalid_token') return 'Token expired';
+  if (status === 'account_unavailable') return 'Account unavailable';
   return 'Check failed';
 };
 

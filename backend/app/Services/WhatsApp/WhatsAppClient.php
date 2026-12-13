@@ -188,6 +188,15 @@ class WhatsAppClient
         $exception = WhatsAppApiException::fromResponse($response, 'verify');
         $tokenRejected = in_array($exception->apiCode, [102, 190, 463, 467], true);
 
+        if ($exception->apiCode === 100 && $exception->apiSubcode === 33) {
+            return [
+                'ok' => false,
+                'status' => 'account_unavailable',
+                'message' => $exception->friendlyMessage(),
+                'api_code' => 100,
+            ];
+        }
+
         if (! $tokenRejected && in_array($response->status(), [400, 403], true) && $exception->apiCode !== null) {
             return [
                 'ok' => true,
