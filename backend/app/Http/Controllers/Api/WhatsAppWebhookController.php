@@ -94,7 +94,7 @@ class WhatsAppWebhookController extends Controller
             return false;
         }
 
-        $provided = (string) $request->query('token', '');
+        $provided = (string) ($request->query('token') ?: $request->route('token') ?: '');
 
         return $provided !== '' && hash_equals($expected, $provided);
     }

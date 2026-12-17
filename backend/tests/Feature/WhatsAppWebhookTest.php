@@ -172,6 +172,20 @@ class WhatsAppWebhookTest extends TestCase
         ]);
     }
 
+    public function test_the_shared_token_can_also_travel_in_the_callback_path(): void
+    {
+        $this->settings(['whatsapp.webhook_verify_token' => 'verify-me']);
+
+        $this->postJson('/api/whatsapp/webhook/verify-me', [
+            'entry' => [['changes' => [['value' => ['statuses' => [['id' => 'wamid.PATH', 'status' => 'delivered']]]]]]],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('whatsapp_webhook_events', [
+            'wamid' => 'wamid.PATH',
+            'status' => 'delivered',
+        ]);
+    }
+
     public function test_a_delivery_without_the_shared_token_is_rejected(): void
     {
         $this->settings(['whatsapp.webhook_verify_token' => 'verify-me']);
