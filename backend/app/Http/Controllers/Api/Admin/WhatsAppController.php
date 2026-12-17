@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\WhatsAppWebhookEvent;
 use App\Services\AuditLogger;
 use App\Services\PlatformSettings;
 use App\Services\WhatsApp\WhatsAppApiException;
@@ -91,6 +92,30 @@ class WhatsAppController extends Controller
         );
 
         return response()->json(['sent' => true, 'id' => $messageId]);
+    }
+
+    public function events(Request $request): JsonResponse
+    {
+        $limit = min(200, max(1, (int) $request->query('limit', 50)));
+
+        $events = WhatsAppWebhookEvent::query()
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+
+        return response()->json([
+            'data' => $events->map(fn (WhatsAppWebhookEvent $event): array => [
+                'id' => (int) $event->id,
+                'event_type' => $event->event_type,
+                'wamid' => $event->wamid,
+                'status' => $event->status,
+                'recipient' => $event->recipient,
+                'error_code' => $event->error_code !== null ? (int) $event->error_code : null,
+                'error_title' => $event->error_title,
+                'error_message' => $event->error_message,
+                'created_at' => $event->created_at?->toIso8601String(),
+            ]),
+        ]);
     }
 
     /**

@@ -72,6 +72,22 @@ class PlatformSettings
             'default' => 'yes',
             'hint' => 'When yes, the guest invitation card PNG is attached as the template header.',
         ],
+        'whatsapp.webhook_verify_token' => [
+            'group' => 'Meta Cloud API',
+            'label' => 'Webhook verify token',
+            'type' => 'password',
+            'secret' => true,
+            'default' => '',
+            'hint' => 'Shared secret for the Meta webhook callback. Use it as the verify token in Meta and append ?token=... to the callback URL.',
+        ],
+        'whatsapp.app_secret' => [
+            'group' => 'Meta Cloud API',
+            'label' => 'App secret (webhook signatures)',
+            'type' => 'password',
+            'secret' => true,
+            'default' => '',
+            'hint' => 'Optional Meta App Secret. When set, webhook deliveries must carry a valid X-Hub-Signature-256 header.',
+        ],
         'sms.provider' => [
             'group' => 'SMS gateway',
             'label' => 'SMS provider',

@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\TemplateController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Controllers\Api\UsherShiftController;
 use App\Http\Controllers\Api\WhatsAppApiController;
+use App\Http\Controllers\Api\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/ping', HealthController::class);
@@ -35,6 +36,11 @@ Route::get('/ping', HealthController::class);
 // hashed API key issued in the platform settings, never a user token.
 Route::post('/whatsapp/messages', [WhatsAppApiController::class, 'store'])
     ->middleware(['throttle:120,1', 'api.key', 'throttle:whatsapp-api']);
+
+// Meta webhook: GET verifies the callback, POST stores delivery status and
+// inbound message events for diagnostics.
+Route::get('/whatsapp/webhook', [WhatsAppWebhookController::class, 'verify']);
+Route::post('/whatsapp/webhook', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:300,1');
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/auth/forgot-password', [PasswordResetController::class, 'request'])->middleware('throttle:6,1');
@@ -156,6 +162,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
             Route::put('/settings', [SettingsController::class, 'update']);
             Route::post('/whatsapp/verify', [WhatsAppController::class, 'verify']);
             Route::post('/whatsapp/test', [WhatsAppController::class, 'test'])->middleware('throttle:6,1');
+            Route::get('/whatsapp/webhook-events', [WhatsAppController::class, 'events']);
             Route::get('/api-clients', [ApiClientController::class, 'index']);
             Route::post('/api-clients', [ApiClientController::class, 'store']);
             Route::delete('/api-clients/{apiClient}', [ApiClientController::class, 'destroy']);

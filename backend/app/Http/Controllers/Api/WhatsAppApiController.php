@@ -213,7 +213,7 @@ class WhatsAppApiController extends Controller
             'replayed' => true,
         ];
 
-        if ($message->status === 'sent') {
+        if (in_array($message->status, ['sent', 'delivered', 'read'], true)) {
             return response()->json($base, 200);
         }
 
