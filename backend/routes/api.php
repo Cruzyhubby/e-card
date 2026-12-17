@@ -39,7 +39,7 @@ Route::post('/whatsapp/messages', [WhatsAppApiController::class, 'store'])
 
 // Meta webhook: GET verifies the callback, POST stores delivery status and
 // inbound message events for diagnostics.
-Route::get('/whatsapp/webhook', [WhatsAppWebhookController::class, 'verify']);
+Route::get('/whatsapp/webhook/{token?}', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/whatsapp/webhook/{token?}', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:300,1');
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');

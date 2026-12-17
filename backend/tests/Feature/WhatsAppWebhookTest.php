@@ -35,7 +35,7 @@ class WhatsAppWebhookTest extends TestCase
     {
         $enrolled = 'fahari-webhook-'.bin2hex(random_bytes(8));
 
-        $this->get('/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token='.$enrolled.'&hub.challenge=999')
+        $this->get('/api/whatsapp/webhook/'.$enrolled.'?hub.mode=subscribe&hub.verify_token='.$enrolled.'&hub.challenge=999')
             ->assertOk()
             ->assertSeeText('999');
 
